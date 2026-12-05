@@ -1,0 +1,74 @@
+// The stage: one tile per view (video + pose canvas + caption), laid out by layouts.js arrange().
+// Built once; update(state) only moves tiles and swaps streams, so playing video is never rebuilt.
+import { t } from "./strings.js";
+import { MAX_VIEWS, activeSlots, effectiveFocus, arrange } from "./layouts.js";
+import { allNames, shownMirrored } from "./names.js";
+import { el } from "./dom.js";
+import * as overlay from "./overlay.js";
+import { APP } from "./brand.js";
+
+export function buildStage(root, { dispatch, getState, getStream }) {
+  const stage = el("main", { class: "stage" });
+  const tiles = Array.from({ length: MAX_VIEWS }, (_, i) => {
+    const v = el("video", { autoplay: "", playsinline: "" });
+    v.muted = true;
+    const canvas = el("canvas", { class: "pose" });
+    const capName = el("span");
+    const cap = el("div", { class: "cap" }, el("b", { class: "num" }, String(i + 1)), capName);
+    const tile = el("div", { class: "tile", onclick: () => dispatch({ type: "pick", i }) }, v, canvas, cap);
+    stage.append(tile);
+    return { tile, v, canvas, cap, capName };
+  });
+  const black = el("div", { class: "black" });
+  const emptyText = el("p");
+  const empty = el("div", { class: "empty" }, el("img", { class: "logo", src: "logo.svg", alt: APP.name }), emptyText);
+  stage.append(black, empty);
+  root.append(stage);
+  window.addEventListener("resize", () => update(getState())); // the grid depends on the stage size
+
+  function update(s) {
+    const names = allNames(s);
+    const act = activeSlots(s);
+    const f = effectiveFocus(s);
+    const box = stage.getBoundingClientRect();
+    const live = act.map((i) => s.status[s.slots[i]]).filter((x) => x?.w && x?.h);
+    const aspect = live.length ? live.reduce((a, x) => a + x.w / x.h, 0) / live.length : 16 / 9;
+    const arr = arrange(s.layout, act, f, box.width && box.height ? { W: box.width, H: box.height, aspect } : null);
+    stage.style.gridTemplateColumns = arr.cols;
+    stage.style.gridTemplateRows = arr.rows;
+    tiles.forEach((T, i) => {
+      const place = arr.place[i];
+      T.tile.hidden = !place;
+      if (place) T.tile.style.gridArea = place;
+      const stream = s.slots[i] ? getStream(s.slots[i]) : null;
+      if (T.v.srcObject !== stream) T.v.srcObject = stream;
+      T.v.style.filter = `brightness(${s.adjust[i].bright}%) contrast(${s.adjust[i].contrast}%)`;
+      T.v.classList.toggle("mirror", shownMirrored(s, i));
+      T.canvas.classList.toggle("mirror", shownMirrored(s, i));
+      T.tile.classList.toggle("focus", s.layout === "focus" && i === f && act.length > 1);
+      T.cap.hidden = !s.slots[i];
+      T.capName.textContent = s.slots[i] ? names[s.slots[i]] || "" : "";
+    });
+    black.hidden = s.screenOn;
+    empty.hidden = act.length > 0;
+    emptyText.textContent = t("empty_stage", s.lang);
+    if (!s.poseOn) clearPose();
+  }
+
+  // ---- pose overlay: detections are drawn straight onto the tiles, not stored in state ----
+  const poseTargets = () => (getState().screenOn
+    ? tiles.map((T, i) => ({ i, video: T.v, T })).filter((x) => !x.T.tile.hidden && x.T.v.srcObject && x.T.v.videoWidth)
+    : []);
+
+  function drawPose(i, people, vw, vh, hands = []) {
+    const s = getState();
+    if (!s.poseOn) return overlay.clear(tiles[i].canvas);
+    overlay.draw(tiles[i].canvas, tiles[i].tile.getBoundingClientRect(), { people, hands, vw, vh, minConf: s.poseMinConf });
+  }
+
+  function clearPose() {
+    tiles.forEach((T) => overlay.clear(T.canvas));
+  }
+
+  return { update, poseTargets, drawPose, clearPose };
+}

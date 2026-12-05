@@ -1,0 +1,235 @@
+// The control panel (left, collapsible). Built ONCE from the registries (STRINGS, LAYOUTS, RESOLUTIONS,
+// VIEW_FILTERS, CAM_CONTROLS, MAX_VIEWS); update(state) only changes text, values and classes, so an open
+// dropdown or a dragged slider is never rebuilt under the user. The one rebuilt part is a view's camera-settings
+// block, and only when that camera's capabilities change.
+import { t } from "./strings.js";
+import { MAX_VIEWS, LAYOUTS, RESOLUTIONS } from "./layouts.js";
+import { VIEW_FILTERS, CAM_CONTROLS, defaultAdjust } from "./controls.js";
+import { allNames, isShare } from "./names.js";
+import { el, slider, clock } from "./dom.js";
+import { DETECTORS } from "./detectors.js";
+import { APP } from "./brand.js";
+
+const SHARE_PICK = "pick:share"; // list entry that asks Chrome for a screen/window instead of naming a camera
+
+// What the small status line of a view says (pure).
+function statusText(s, id, L) {
+  if (!id) return ["", ""];
+  if (!s.devices.some((d) => d.id === id) && !s.shares[id]) return [t("missing", L), "error"];
+  const st = s.status[id];
+  if (!st) return ["", ""];
+  if (st.state === "live") return [`${st.w} × ${st.h} · ${st.fps}/s`, "live"];
+  if (st.state === "opening") return [t("opening", L) + (st.attempt ? ` (${t("attempt", L, { n: st.attempt })})` : ""), "opening"];
+  const why = t(`err_${st.name}`, L);
+  return [`${t("error", L)}: ${why === `err_${st.name}` ? st.name : why}`, "error"];
+}
+
+function poseText(s, L) {
+  const P = s.pose;
+  return P.state === "loading" ? t("pose_loading_model", L)
+    : P.state === "live" ? t("pose_live", L, { ep: P.label, fps: P.fps, views: P.views })
+    : P.state === "wait" ? t("pose_wait", L)
+    : P.state === "error" ? t("pose_error", L, { name: P.name }) : "";
+}
+
+function handText(s, L) {
+  const H = s.handStatus;
+  const P = s.pose;
+  if (!s.handsOn) return "";
+  if (s.detector === "holistic") { // Holistic finds hands itself
+    return P.state === "live" && P.hands ? (P.handsSeen ? t("hands_seen", L, { n: P.handsSeen, d: "Holistic" }) : t("hands_none_holistic", L)) : "";
+  }
+  if (H.state === "loading") return t("hands_loading", L);
+  if (H.state === "error") return t("hands_error", L, { name: H.name });
+  if (H.state !== "ready") return "";
+  if (P.state === "live" && P.hands) return P.handsSeen ? t("hands_seen", L, { n: P.handsSeen, d: H.delegate }) : t("hands_none", L);
+  return t("hands_ready", L, { d: H.delegate });
+}
+
+export function buildPanel(root, api) {
+  const { dispatch, getState } = api;
+  const T = {}; // element → string key, filled each update (simple texts)
+  const txt = (key, tag = "span", attrs = {}) => { const e = el(tag, attrs); T[key] = [...(T[key] || []), e]; return e; };
+
+  const railBtn = el("button", { class: "railbtn", onclick: () => dispatch({ type: "side", open: true }) }, "☰");
+  const langBtn = el("button", { class: "lang", onclick: () => dispatch({ type: "lang", lang: getState().lang === "vi" ? "en" : "vi" }) });
+  const hideBtn = el("button", { class: "hide", onclick: () => dispatch({ type: "side", open: false }) });
+  const allowBtn = el("button", { class: "primary", onclick: api.onAllow });
+  const found = el("p", { class: "muted" });
+
+  // ---- one card per view ----
+  const views = Array.from({ length: MAX_VIEWS }, (_, i) => {
+    const name = el("span", { class: "slotname" });
+    const st = el("span", { class: "st" });
+    const retry = el("button", { class: "mini retry", onclick: () => { const id = getState().slots[i]; if (id) api.onReopen(id); } });
+    const sel = el("select", { onchange: (e) => {
+      if (e.target.value !== SHARE_PICK) return dispatch({ type: "slot", i, id: e.target.value || null });
+      e.target.value = getState().slots[i] || ""; // the list shows the share once Chrome hands it over
+      api.onShare(i);
+    } });
+    const mir = el("input", { type: "checkbox", onchange: () => dispatch({ type: "mirror", i }) });
+    const share = el("button", { class: "share", onclick: () => { // this view shows a share: stop it; otherwise: share into it
+      if (isShare(getState().slots[i])) dispatch({ type: "slot", i, id: null });
+      else api.onShare(i);
+    } });
+    const filters = VIEW_FILTERS.map((f) => ({ f, ...slider({ ...f, fmt: (v) => `${v}%`,
+      preview: (value) => dispatch({ type: "adjust", i, id: f.id, value, preview: true }),
+      commit: (value) => dispatch({ type: "adjust", i, id: f.id, value }) }) }));
+    const reset = el("button", { class: "mini", onclick: () => {
+      const d = defaultAdjust();
+      VIEW_FILTERS.forEach((f) => dispatch({ type: "adjust", i, id: f.id, value: d[f.id] }));
+    } });
+    const camBox = el("div", { class: "camctl" });
+    const mirLabel = el("label", { class: "mir" }, mir, txt("mirror"));
+    const mirNote = txt("share_note", "span", { class: "muted small" });
+    const card = el("div", { class: "slot" },
+      el("div", { class: "slothead" }, name, el("span", { class: "stwrap" }, st, retry)), sel,
+      el("div", { class: "slotbtns" }, mirLabel, mirNote), share,
+      el("details", { class: "adj" }, txt("adjust", "summary"), ...filters.map((x) => x.row),
+        el("div", { class: "rowr" }, reset), txt("f_note", "p", { class: "muted small" }), txt("cam_head", "h3"), camBox));
+    return { card, name, st, retry, sel, mir, mirLabel, mirNote, share, filters, reset, camBox, camKey: "", cams: [] };
+  });
+
+  // camera-settings block of one view: rebuilt only when that camera's capabilities change
+  function buildCam(v, id, caps, L) {
+    v.cams = [];
+    if (!caps || !caps.length) return v.camBox.replaceChildren(el("p", { class: "muted small" }, t("cam_none", L)));
+    const rows = caps.map((c) => {
+      const label = t(CAM_CONTROLS.find((x) => x.id === c.id).key, L);
+      if (c.kind === "mode") {
+        const input = el("select", { onchange: () => dispatch({ type: "camSet", id, control: c.id, value: input.value }) },
+          ...c.options.map((o) => el("option", { value: o }, t(`mode_${o}`, L))));
+        v.cams.push({ c, set: (x) => { if (document.activeElement !== input) input.value = x; } });
+        return el("label", { class: "ctl" }, el("span", {}, label), input);
+      }
+      const sl = slider({ ...c, fmt: (x) => String(Math.round(x * 100) / 100), commit: (value) => dispatch({ type: "camSet", id, control: c.id, value }) });
+      sl.label.textContent = label;
+      v.cams.push({ c, set: sl.set });
+      return sl.row;
+    });
+    v.camBox.replaceChildren(...rows, el("div", { class: "rowr" },
+      el("button", { class: "mini", onclick: () => dispatch({ type: "camReset", id }) }, t("cam_reset", L))));
+  }
+
+  const layoutBtns = LAYOUTS.map((Ly) => el("button", { onclick: () => dispatch({ type: "layout", id: Ly.id }) }));
+  const resSel = el("select", { onchange: (e) => dispatch({ type: "res", res: e.target.value }) },
+    ...RESOLUTIONS.map((r) => el("option", { value: r }, r.replace("x", " × "))));
+  const screenBtn = el("button", { class: "big", onclick: () => dispatch({ type: "screen", on: !getState().screenOn }) });
+  const presentBtn = el("button", { onclick: () => dispatch({ type: "present", on: true }) });
+  const fullBtn = el("button", { onclick: () => document.documentElement.requestFullscreen?.() });
+  const poseBtn = el("button", { onclick: () => dispatch({ type: "pose", on: !getState().poseOn }) });
+  const detBtns = DETECTORS.map((D) => el("button", { onclick: () => dispatch({ type: "detector", id: D.id }) }));
+  const detNote = el("p", { class: "muted small" });
+  const handsBtn = el("button", { onclick: () => dispatch({ type: "hands", on: !getState().handsOn }) });
+  const conf = slider({ min: 0.2, max: 0.8, step: 0.05, fmt: (v) => v.toFixed(2),
+    preview: (value) => dispatch({ type: "poseConf", value, preview: true }),
+    commit: (value) => dispatch({ type: "poseConf", value }) });
+  const poseInfo = el("p", { class: "muted small" });
+  const handInfo = el("p", { class: "muted small" });
+  const recBtn = el("button", { class: "rec", onclick: api.onRecord });
+  const recInfo = el("p", { class: "muted" });
+  const logBtn = el("button", { onclick: api.onExportLog });
+  const sourceLink = el("a", { class: "small", href: APP.source, target: "_blank", rel: "noopener" });
+
+  root.append(el("aside", { class: "side" },
+    el("header", { class: "brand" }, el("img", { class: "logo", src: "logo.svg", alt: APP.name }), txt("tagline", "p", { class: "tagline" })),
+    el("div", { class: "topbar" }, hideBtn, langBtn),
+    allowBtn, found, el("div", { class: "slots" }, ...views.map((v) => v.card)),
+    txt("layout", "h2"), el("div", { class: "seg" }, ...layoutBtns),
+    txt("resolution", "h2"), resSel, screenBtn,
+    el("div", { class: "row2" }, presentBtn, fullBtn),
+    txt("pose_head", "h2"), el("div", { class: "row2" }, poseBtn, handsBtn),
+    el("span", { class: "small muted" }, txt("det_head")), el("div", { class: "seg" }, ...detBtns), detNote,
+    conf.row, txt("conf_note", "p", { class: "muted small" }), poseInfo, handInfo, txt("pose_note", "p", { class: "muted small" }),
+    recBtn, recInfo, logBtn, txt("hint_click", "p", { class: "muted small" }), txt("keys", "p", { class: "muted small" }),
+    el("footer", { class: "foot" }, txt("privacy", "p", { class: "muted small" }), sourceLink)),
+  railBtn); // railBtn floats over the stage while the menu is hidden
+
+  let optionsKey = "";
+  function update(s) {
+    const L = s.lang;
+    const names = allNames(s);
+    const hasNames = s.devices.some((d) => d.label);
+    document.documentElement.lang = L;
+    document.body.classList.toggle("side-closed", !s.sideOpen);
+    document.body.classList.toggle("presenting", s.presenting);
+    for (const [key, els] of Object.entries(T)) els.forEach((e) => { e.textContent = t(key, L); });
+
+    railBtn.title = t("menu_show", L);
+    langBtn.textContent = t("lang", L);
+    hideBtn.textContent = t("menu_hide", L);
+    allowBtn.textContent = t("allow", L);
+    allowBtn.hidden = hasNames;
+    found.textContent = s.permError ? `${t("error", L)}: ${s.permError}` : hasNames ? t("found", L, { n: s.devices.length }) : t("need_permission", L);
+
+    const shareIds = Object.keys(s.shares);
+    const key = L + "|" + s.devices.map((d) => d.id + ":" + d.label).join("|") + "|" + shareIds.join("|");
+    if (key !== optionsKey) {
+      optionsKey = key;
+      views.forEach((v) => v.sel.replaceChildren(el("option", { value: "" }, t("none", L)),
+        ...[...s.devices.map((d) => d.id), ...shareIds].map((id) => el("option", { value: id }, names[id])),
+        el("option", { value: SHARE_PICK }, t("share_pick", L))));
+    }
+    views.forEach((v, i) => {
+      const id = s.slots[i];
+      const [text, cls] = statusText(s, id, L);
+      const plugged = !!id && (s.devices.some((d) => d.id === id) || !!s.shares[id]);
+      v.name.textContent = `${t("slot", L)} ${i + 1}`;
+      v.st.textContent = text;
+      v.st.className = "st " + cls;
+      v.retry.hidden = !(plugged && s.status[id]?.state === "error");
+      v.retry.textContent = t("retry", L);
+      if (v.sel.value !== (plugged ? id : "")) v.sel.value = plugged ? id : "";
+      v.mir.checked = s.mirror[i];
+      v.mirLabel.hidden = isShare(id);
+      v.mirNote.hidden = !isShare(id);
+      v.share.textContent = t(isShare(id) ? "share_stop" : "share", L);
+      v.share.title = isShare(id) ? "" : t("share_how", L);
+      v.filters.forEach((x) => { x.label.textContent = t(x.f.key, L); x.set(s.adjust[i][x.f.id]); });
+      v.reset.textContent = t("f_reset", L);
+      const caps = id && !isShare(id) ? s.caps[id] : null;
+      const camKey = L + "|" + (id || "") + "|" + JSON.stringify((caps || []).map((c) => [c.id, c.kind, c.min, c.max, c.step, c.options]));
+      if (camKey !== v.camKey) { v.camKey = camKey; buildCam(v, id, caps, L); }
+      v.cams.forEach(({ c, set }) => {
+        const cur = (caps || []).find((x) => x.id === c.id);
+        if (cur && cur.value !== undefined) set(cur.value);
+      });
+    });
+
+    LAYOUTS.forEach((Ly, k) => {
+      layoutBtns[k].textContent = `${t(Ly.key, L)} (${Ly.hotkey.toUpperCase()})`;
+      layoutBtns[k].classList.toggle("on", s.layout === Ly.id);
+    });
+    resSel.value = s.res;
+    screenBtn.textContent = t(s.screenOn ? "screen_on" : "screen_off", L);
+    screenBtn.classList.toggle("off", !s.screenOn);
+    presentBtn.textContent = `${t("present", L)} (P)`;
+    fullBtn.textContent = t("fullscreen", L);
+    const poseLoading = s.poseOn && s.pose.state === "loading"; // a second click while loading would just turn it off
+    poseBtn.textContent = t(poseLoading ? "pose_loading_btn" : s.poseOn ? "pose_off" : "pose_on", L);
+    poseBtn.disabled = poseLoading;
+    poseBtn.classList.toggle("on", s.poseOn);
+    DETECTORS.forEach((D, k) => {
+      detBtns[k].textContent = t(D.key, L);
+      detBtns[k].classList.toggle("on", s.detector === D.id);
+    });
+    detNote.textContent = t(`det_note_${s.detector}`, L);
+    const handsLoading = s.handsOn && s.detector === "yolo" && s.handStatus.state === "loading";
+    handsBtn.textContent = t(handsLoading ? "hands_loading_btn" : s.handsOn ? "hands_off" : "hands_on", L);
+    handsBtn.disabled = handsLoading;
+    handsBtn.classList.toggle("on", s.handsOn);
+    conf.label.textContent = t("conf", L);
+    conf.set(s.poseMinConf);
+    poseInfo.textContent = poseText(s, L);
+    handInfo.textContent = handText(s, L);
+    recBtn.textContent = t(s.rec ? "stop" : "record", L);
+    recBtn.classList.toggle("on", !!s.rec);
+    recBtn.disabled = !api.canRecord;
+    recInfo.textContent = !api.canRecord ? t("no_fs", L) : s.rec ? t("recording", L, { n: s.rec.n, time: clock(Date.now() - s.rec.at) }) : s.notice;
+    logBtn.textContent = t("export_log", L, { n: s.log.length });
+    sourceLink.textContent = t("source", L, { license: APP.license, url: APP.source.replace("https://", "") });
+  }
+
+  setInterval(() => { if (getState().rec) update(getState()); }, 1000); // recording clock
+  return { update };
+}
