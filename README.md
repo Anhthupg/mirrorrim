@@ -53,6 +53,7 @@ Cần Chrome. Trang phải chạy qua `localhost`, không mở thẳng file: Chr
    - Khử vọng, khử ồn, tự chỉnh âm lượng của trình duyệt đều **tắt**, vì chúng làm mỏng hay làm "thở" tiếng đàn. Dòng trạng thái ghi rõ Chrome thật sự đã áp gì (ví dụ "48 kHz · 2 kênh · … tắt").
    - Thanh mức tiếng: đỏ là quá to (vỡ tiếng), hạ mức thu xuống. Tiếng không phát ra loa (tránh hú).
 7. **Ghi lại** (lần đầu sẽ hỏi chọn thư mục; ảnh chụp và bản ghi cùng vào thư mục đó):
+   - **Thư mục:** Chrome không cho chọn thư mục người dùng (thư mục mang tên bạn) hay cả ổ đĩa, báo "contains system files". Hộp chọn mở sẵn ở **Phim (Movies)**: bấm "New Folder" tạo một thư mục riêng, ví dụ `Phim/MirrorriM`, rồi chọn nó. Tên thư mục hiện dưới nút Ghi. Đóng hộp chọn mà chưa chọn thì app báo bằng lời là chưa ghi gì.
    - **Ghi những gì:** đánh dấu từng góc (mặc định: mọi góc đang có nguồn) và, nếu muốn, **Cả màn hình** (lưới như đang thấy, thành một video, kèm tiếng). Tiếng được ghi nếu đã chọn micro.
    - Mọi phần bắt đầu cùng một lúc, ghi thẳng xuống đĩa từng giây (Chrome để tên tạm `….crswap` đến khi dừng). Khi dừng, app lưu thêm nhật ký `_log.json`.
    - **Video từng góc là hình gốc của camera, SẠCH**: không khung xương, không chỉnh hiển thị, không lật gương. Video cả màn hình thì đúng như đang thấy (lật gương, chỉnh hiển thị, khung xương nếu đang bật), không có chú thích tên.
@@ -64,6 +65,7 @@ Cần Chrome. Trang phải chạy qua `localhost`, không mở thẳng file: Chr
    - Thử ngày 5/12 trên khung hình tự quay: cello nhìn nghiêng thì cả hai đều thấy tay bấm dây (YOLO 21 khung/giây, Holistic 13); camera nhìn xuống đàn tranh chỉ thấy bàn tay thì YOLO + bàn tay thấy đủ 21 điểm, Holistic không thấy tay và còn vẽ nhầm một "người" lên cái chuông.
    - YOLO chỉ có 17 điểm: với cánh tay là vai, khuỷu, cổ tay; **không có bàn tay**.
    - Mỗi góc chỉ vẽ **người lớn nhất** (người chơi, gần camera nhất): mặt người trên poster hay trên màn hình phản hồi ở phía sau cũng là "người" với YOLO.
+   - **Bàn tay giữ màu ổn định:** khi chỉ thấy bàn tay mà không thấy thân, app không biết đó là tay trái hay phải; MediaPipe đoán lại ở mỗi khung và đoán đổi qua lại, có khi còn trả về CÙNG một bàn tay hai lần (một lần "trái", một lần "phải") nên một tay bị vẽ hai màu, chớp đổi. Nay: một tay tìm ra hai lần chỉ giữ một; bàn tay ở gần chỗ bàn tay lúc trước thì giữ bên cũ. Màu bên trái/phải khi không có thân vẫn chỉ là đoán của MediaPipe (file khung xương ghi `side_from`).
    - **Bàn tay, 21 điểm** (phím T): MediaPipe Hand Landmarker (Google, Apache-2.0) chạy trên một ô vuông quanh mỗi cổ tay YOLO tìm được (lệch theo hướng cẳng tay), nên bàn tay nhỏ trong khung rộng vẫn thấy. Góc nào YOLO không thấy cổ tay (ví dụ camera nhìn từ trên xuống chỉ thấy bàn tay) thì tìm bàn tay trên toàn khung hình. Chạy cách một khung để đỡ chậm. Bật bàn tay thì YOLO tự bật.
    - **Ngưỡng tin cậy điểm khớp** (0,2–0,8, mặc định 0,5): thấp hơn thì hiện nhiều khuỷu, cổ tay hơn (có điểm sai); cũng là ngưỡng để đi tìm bàn tay ở cổ tay. Khung xương không bao giờ vào video từng góc; nó có trong ảnh chụp và video cả màn hình. Nếu đang chiếu cho người chơi thì họ cũng thấy, nên cân nhắc với thiết kế nghiên cứu (nghiên cứu không dạy tư thế).
    - **Màu khung xương** (registry `js/palettes.js`): *Xanh / cam* (màu logo, mặc định), *Vàng / hồng sen* (tương phản cao, cho áo xanh hay cam), *Xanh đậm / đỏ, viền trắng* (nền sáng, áo trắng). Bên trái người chơi một màu, bên phải một màu. Chỉ đổi màu khung xương, không bao giờ đổi màu hình.
@@ -142,9 +144,10 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `css/app.css` | Một giao diện tối theo màu logo (xanh = bật / bên trái, cam = bên phải); dùng hết khung, không giới hạn bề rộng |
 | `tools/no_emoji.py` | Hàng rào không emoji, tự thử hai chiều |
 | `tools/remux.sh` | Sửa thời lượng / mục lục file .webm sau buổi (ffmpeg -c copy, không nén lại) |
+| `tools/hands_check.mjs` | Kiểm hai chiều phần giữ bàn tay ổn định (gộp tay trùng, giữ bên cũ); chạy bằng Node, không cần trình duyệt |
 | `tools/smoke.mjs` | Test khói trong Chrome headless với camera và micro GIẢ: ghi, chụp, kiểm từng file, console sạch (ĐẠT / TRƯỢT) |
 
-Kiểm: `python3 tools/no_emoji.py` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
+Kiểm: `python3 tools/no_emoji.py` · `node tools/hands_check.mjs` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
 
 ## Còn làm tiếp
 

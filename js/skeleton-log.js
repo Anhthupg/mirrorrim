@@ -64,11 +64,13 @@ export function header(stamp) {
       "hands[].side": { vi: "L = trái, R = phải (của người chơi)", en: "L = left, R = right (the player's)" },
       "hands[].side_from": {
         vi: "body = theo cổ tay của thân nơi tìm thấy tay; holistic = tay trái/phải của chính Holistic; mediapipe = "
-          + "nhãn của MediaPipe khi không có thân (tài liệu MediaPipe không nhất quán với hình không lật: đối chiếu video). "
-          + "label = nhãn gốc MediaPipe trả về.",
+          + "nhãn của MediaPipe khi không có thân (tài liệu MediaPipe không nhất quán với hình không lật: đối chiếu video); "
+          + "tracked = cùng bàn tay với lần tìm trước ở góc này nên giữ bên cũ (nhãn MediaPipe tự đổi qua lại). "
+          + "label = nhãn gốc MediaPipe trả về ở khung này.",
         en: "body = from the body's wrist where the hand was found; holistic = Holistic's own left/right hand; mediapipe "
           + "= MediaPipe's label when there is no body (its documentation is not consistent about un-mirrored pictures: "
-          + "check against the video). label = the raw label MediaPipe returned.",
+          + "check against the video); tracked = the same hand as at the last search of this view, so it keeps that side "
+          + "(MediaPipe's label flips). label = the raw label MediaPipe returned on this frame.",
       },
       "hands[].score": { vi: "độ tin cậy bàn tay 0–1 của MediaPipe (null nếu model không cho)", en: "MediaPipe's hand confidence 0–1 (null if the model gives none)" },
       "hands[].pts": { vi: "[x, y] cho mỗi điểm theo thứ tự hand21", en: "[x, y] per point in the order of hand21" },

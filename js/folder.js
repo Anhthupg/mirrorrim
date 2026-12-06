@@ -1,6 +1,7 @@
 // The ONE folder a session saves into (Chrome's File System Access API): recordings, the skeleton file, snapshots
 // and the event log end up side by side. Chrome asks for it on the first save (that needs a click or a key press),
-// then it is reused until the page is reloaded.
+// then it is reused until the page is reloaded. The chooser opens in Movies the first time: Chrome refuses the home
+// folder, the disk itself and system folders ("contains system files"), so a folder of its own is the way.
 import { APP } from "./brand.js";
 
 let picking = null;
@@ -8,7 +9,7 @@ let picking = null;
 export const canSave = () => typeof window.showDirectoryPicker === "function";
 
 export function folder() {
-  picking ||= window.showDirectoryPicker({ id: APP.slug, mode: "readwrite" }).catch((e) => { picking = null; throw e; });
+  picking ||= window.showDirectoryPicker({ id: APP.slug, mode: "readwrite", startIn: "videos" }).catch((e) => { picking = null; throw e; });
   return picking;
 }
 

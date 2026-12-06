@@ -197,6 +197,15 @@ export const STRINGS = {
   snap_views: { en: "Snapshot each view", vi: "Chụp từng góc" },
   snap_screen: { en: "Snapshot the screen", vi: "Chụp cả màn hình" },
   snapped: { en: "Saved {n} pictures (PNG) to the chosen folder.", vi: "Đã lưu {n} ảnh (PNG) vào thư mục đã chọn." },
+  folder_hint: {
+    en: "The first Record or Snapshot asks for a folder. Choose (or make, with “New Folder”) a folder of its own, e.g. Movies/MirrorriM: Chrome refuses your home folder and the disk itself (“contains system files”).",
+    vi: "Lần đầu bấm Ghi hay Chụp, Chrome hỏi chọn thư mục. Hãy chọn (hoặc bấm “New Folder” để tạo) một thư mục riêng, ví dụ Phim/MirrorriM: Chrome không cho chọn thư mục người dùng hay cả ổ đĩa (“contains system files”).",
+  },
+  folder_now: { en: "Saving to the folder: {name}", vi: "Lưu vào thư mục: {name}" },
+  folder_cancel: {
+    en: "No folder chosen, so nothing was recorded or saved. If Chrome said “contains system files”: press “Choose a different folder”, make a folder of its own (e.g. Movies/MirrorriM) and choose it.",
+    vi: "Chưa chọn thư mục nên chưa ghi / chưa lưu gì. Nếu Chrome báo “contains system files”: bấm “Choose a different folder”, tạo một thư mục riêng (ví dụ Phim/MirrorriM) rồi chọn nó.",
+  },
   saved: { en: "Saved {n} files to the chosen folder.", vi: "Đã lưu {n} file vào thư mục đã chọn." },
   no_fs: {
     en: "Recording needs Chrome (it saves straight to a folder).",

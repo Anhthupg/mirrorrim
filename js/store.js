@@ -45,6 +45,7 @@ const initial = {
   recViews: Array(MAX_VIEWS).fill(true), // which views are recorded (when they have a source)
   recScreen: false, // also record the whole screen (the grid as seen) as one video
   palette: "logo", // skeleton colours (palettes.js)
+  folderName: null, // name of the folder recordings and snapshots go to, once chosen (never saved: Chrome asks again after a reload)
   rec: null, // {stamp, at, parts: {views, audio, screen}} while recording
   notice: "",
   log: [],
@@ -106,6 +107,8 @@ function reduce(s, a) {
       return s.recScreen === a.on ? s : { ...s, recScreen: a.on };
     case "palette":
       return s.palette === a.id ? s : { ...s, palette: a.id };
+    case "folder":
+      return s.folderName === a.name ? s : { ...s, folderName: a.name };
     case "snap": // snapshots saved: logged with their file names
       return { ...s, notice: a.notice ?? s.notice };
     case "permError":

@@ -69,10 +69,48 @@ export function aroundWrists(video, p, minConf) {
       const d = Math.hypot(pts[0][0] - c.wrist[0], pts[0][1] - c.wrist[1]);
       if (d < bestD) { bestD = d; best = { pts, score: r.handedness?.[k]?.[0]?.score ?? null }; }
     });
-    // side = the body's wrist it was found at (sure); score = MediaPipe's confidence that this is a hand
-    if (best && bestD < 0.5 * c.size) found.push({ side: c.side, sideFrom: "body", score: best.score, pts: best.pts });
+    // side = the body's wrist it was found at (sure); score = MediaPipe's confidence that this is a hand;
+    // near = how close its wrist is to the body's wrist (used when both wrists' crops caught the same hand)
+    if (best && bestD < 0.5 * c.size) found.push({ side: c.side, sideFrom: "body", score: best.score, pts: best.pts, near: bestD / c.size });
   }
   return found;
+}
+
+// ---- keeping hands steady (pure functions; checked by tools/hands_check.mjs) ----
+// Hand size: wrist to middle-finger knuckle (points 0 and 9).
+const size = (h) => Math.hypot(h.pts[9][0] - h.pts[0][0], h.pts[9][1] - h.pts[0][1]) || 1;
+const meanDist = (a, b) => a.pts.reduce((s, p, k) => s + Math.hypot(p[0] - b.pts[k][0], p[1] - b.pts[k][1]), 0) / a.pts.length;
+
+// The same hand found twice is kept once. It happens when both wrists' crops catch one hand (hands close together),
+// and when MediaPipe's two-hand search returns one hand twice, once as "Left" and once as "Right": that drew one
+// hand in both colours and made it flip. Kept: the one nearest its body wrist, else the one MediaPipe is surer of.
+export function dedupe(hands) {
+  const order = [...hands].sort((a, b) => (a.near != null && b.near != null ? a.near - b.near : (b.score ?? 0) - (a.score ?? 0)));
+  const out = [];
+  for (const h of order) if (!out.some((o) => meanDist(o, h) < 0.35 * Math.max(size(o), size(h)))) out.push(h);
+  return out;
+}
+
+// With no body in the picture MediaPipe guesses left / right on every frame, and for a hand seen from above or from
+// the side the guess flips. A hand whose wrist is near where a hand was at the last search of this view is the same
+// hand: it keeps that side (sideFrom "tracked"; MediaPipe's own label of this frame stays in `label`).
+export function keepSides(hands, before) {
+  const pairs = [];
+  hands.forEach((h, i) => before.forEach((o, j) => {
+    const d = Math.hypot(h.pts[0][0] - o.pts[0][0], h.pts[0][1] - o.pts[0][1]);
+    if (h.sideFrom === "mediapipe" && d < 0.8 * size(h)) pairs.push([d, i, j]);
+  }));
+  pairs.sort((a, b) => a[0] - b[0]);
+  const out = hands.slice();
+  const usedOld = new Set();
+  const done = new Set();
+  for (const [, i, j] of pairs) {
+    if (done.has(i) || usedOld.has(j)) continue;
+    done.add(i);
+    usedOld.add(j);
+    out[i] = { ...hands[i], side: before[j].side, sideFrom: "tracked" };
+  }
+  return out;
 }
 
 export function wholeFrame(video) {

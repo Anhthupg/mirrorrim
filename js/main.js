@@ -88,10 +88,12 @@ async function onShare(i) {
   }
 }
 
-// An error in words (strings.js err_<name>, else its name). AbortError = the folder chooser was closed: nothing to say.
+// An error in words (strings.js err_<name>, else its name). AbortError = the folder chooser was closed without a folder
+// (also after Chrome refused one with "contains system files"): say why nothing was saved and what to choose.
+const showFolder = async () => dispatch({ type: "folder", name: (await folder.folder()).name });
 const say = (e) => {
-  if (e.name === "AbortError") return;
   const L = getState().lang;
+  if (e.name === "AbortError") return dispatch({ type: "notice", text: t("folder_cancel", L) });
   const why = t(`err_${e.name}`, L);
   dispatch({ type: "notice", text: `${t("error", L)}: ${why === `err_${e.name}` ? e.name || e.message : why}` });
 };
@@ -127,6 +129,7 @@ async function onRecord() {
         width: screenRec.width, height: screenRec.height };
     }
     const r = await rec.start({ views, audio, screen });
+    await showFolder();
     dispatch({ type: "rec", rec: { stamp: r.stamp, at: Date.now(), parts: { views: views.length, audio: !!audio, screen: !!screen } },
       action: "start", files: r.files.map((f) => f.file), notice: "" });
   } catch (e) {
@@ -140,7 +143,7 @@ async function onRecord() {
 async function saveSnaps(kind, takes) {
   const at = ms();
   try {
-    await folder.folder();
+    await showFolder();
     const st = folder.stamp();
     const files = [];
     for (const { parts, blob } of takes) {

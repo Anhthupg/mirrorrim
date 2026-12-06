@@ -173,6 +173,7 @@ export function buildPanel(root, api) {
   const recAudio = el("p", { class: "muted small" });
   const recBtn = el("button", { class: "rec", onclick: api.onRecord });
   const recInfo = el("p", { class: "muted" });
+  const folderInfo = el("p", { class: "muted small" });
   const snapViewsBtn = el("button", { onclick: api.onSnapViews });
   const snapScreenBtn = el("button", { onclick: api.onSnapScreen });
   const logBtn = el("button", { onclick: api.onExportLog });
@@ -193,7 +194,7 @@ export function buildPanel(root, api) {
     conf.row, txt("conf_note", "p", { class: "muted small" }), poseInfo, handInfo, txt("pose_note", "p", { class: "muted small" }),
     txt("rec_head", "h2"), el("span", { class: "small muted" }, txt("rec_what")),
     el("div", { class: "chks" }, ...recChecks.map((x) => x.row), el("label", { class: "chk" }, recScreenBox, txt("rec_screen"))),
-    recAudio, txt("rec_clean", "p", { class: "muted small" }), recBtn, recInfo,
+    recAudio, txt("rec_clean", "p", { class: "muted small" }), recBtn, recInfo, folderInfo,
     el("div", { class: "row2" }, snapViewsBtn, snapScreenBtn), logBtn,
     el("details", { class: "guide" }, txt("zg_head", "summary"), el("ol", {}, ...SHARE_GUIDE.map((k) => txt(k, "li")))),
     txt("hint_click", "p", { class: "muted small" }), txt("keys", "p", { class: "muted small" }),
@@ -316,6 +317,7 @@ export function buildPanel(root, api) {
     recBtn.classList.toggle("on", !!s.rec);
     recBtn.disabled = !api.canRecord;
     recInfo.textContent = !api.canRecord ? t("no_fs", L) : s.rec ? t("recording", L, { what: recWhat(s, L), time: clock(Date.now() - s.rec.at) }) : s.notice;
+    folderInfo.textContent = s.folderName ? t("folder_now", L, { name: s.folderName }) : t("folder_hint", L);
     const anyView = activeSlots(s).length > 0;
     snapViewsBtn.textContent = t("snap_views", L);
     snapScreenBtn.textContent = t("snap_screen", L);
