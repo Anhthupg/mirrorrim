@@ -123,6 +123,33 @@ details.adj[open] summary::before { content: "▾ "; }
 button.pal { display: flex; align-items: center; gap: 6px; text-align: left; font-size: 12px; }
 .sw { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; }
 
+/* joint picker (js/joint-picker.js): two drawings, joints to click; side colours come from the skeleton palette */
+.jp { display: flex; flex-direction: column; gap: 8px; --jp-left: var(--cyan); --jp-right: var(--orange); }
+.jp .figs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.jp figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 4px 4px; }
+.jp figcaption { font-size: 11px; color: var(--mut); text-align: center; line-height: 1.3; margin-top: 2px; }
+.jp svg.fig { width: 100%; height: auto; display: block; }
+.jp.off svg.fig { opacity: .55; }
+.jp .bone { stroke: #4b6487; stroke-width: 3.2; stroke-linecap: round; }
+.jp .head { fill: none; stroke: #4b6487; stroke-width: 3.2; }
+.jp .palm { fill: #4b6487; }
+.jp .palmfill { fill: #1b2c47; stroke: none; }
+.jp .sideword { font-size: 13px; font-weight: 650; }
+.jp .sideword.L { fill: var(--jp-left); }
+.jp .sideword.R { fill: var(--jp-right); }
+.jp .jt { cursor: pointer; outline: none; }
+.jp .jt .hit { fill: transparent; }
+.jp .jt .dot { fill: var(--panel); stroke: var(--ink); stroke-width: 2; stroke-dasharray: 3 2.5; }
+.jp .jt:hover .dot, .jp .jt:focus-visible .dot { stroke-dasharray: none; stroke-width: 3; }
+.jp .jt .arc { fill: none; stroke-width: 3.4; stroke-linecap: round; opacity: 0; }
+.jp .jt.on .arc { opacity: 1; }
+.jp .jt.on .dot { stroke-dasharray: none; stroke: #000; stroke-width: 1.5; }
+.jp .jt.L .arc { stroke: var(--jp-left); }   .jp .jt.L.on .dot { fill: var(--jp-left); }
+.jp .jt.R .arc { stroke: var(--jp-right); }  .jp .jt.R.on .dot { fill: var(--jp-right); }
+.jp .jt.mid .arc { stroke: var(--ink); }     .jp .jt.mid.on .dot { fill: var(--ink); }
+.jp .chips { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.jp .chip { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-weight: 650; }
+
 /* Zoom / Meet guide */
 details.guide { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
 details.guide summary { cursor: pointer; color: var(--cyan); font-weight: 600; list-style: none; }

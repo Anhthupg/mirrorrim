@@ -232,7 +232,7 @@ subscribe((s, action) => {
     if (action.type === "camSet") media.syncCamera(action.id, now.camSettings[action.id], dispatch);
     if (action.type === "camReset") media.syncCamera(action.id, null, dispatch, true);
     syncHands(now); // keeps pose.opts in line with state first
-    if (action.type === "pose" || action.type === "hands") syncPose(now);
+    if (["pose", "hands", "angles", "angleSel"].includes(action.type)) syncPose(now);
     if (action.type === "detector") stage.clearPose(); // old model's drawings
   });
 });

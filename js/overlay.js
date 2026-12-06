@@ -1,6 +1,8 @@
 // Draws skeletons (any format in skeletons.js) and hands (21 points) on a view's canvas, matched to how the video
 // is shown (object-fit: contain). Mirroring comes from the canvas's CSS class, same as the video.
 // Colours come from the palette registry (palettes.js): player's left one colour, right another.
+// Joint angles (angles.js measure()) are drawn on top: an arc at the joint and the number of degrees in a small label.
+// The canvas is mirrored with the video by CSS, so labels are flipped back on mirrored views to stay readable.
 // Visibility: every line and dot gets an outline first (two passes), and thickness grows with the size of the
 // view, so the drawing stays visible on light skin, wood and big screens.
 import { SKELETONS, HAND21 } from "./skeletons.js";
@@ -11,7 +13,7 @@ export function clear(canvas) {
   canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
 }
 
-export function draw(canvas, box, { people, hands = [], vw, vh, minConf, pal }) {
+export function draw(canvas, box, { people, hands = [], vw, vh, minConf, pal, angles = [], mirror = false }) {
   const COLOR = pal;
   const dpr = window.devicePixelRatio || 1;
   const W = Math.round(box.width * dpr);
@@ -63,5 +65,82 @@ export function draw(canvas, box, { people, hands = [], vw, vh, minConf, pal }) 
       ctx.arc(P[0], P[1], pass ? r : r + (pal.halo / 2) * u, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+  drawAngles(ctx, angles, u, pal, mirror);
+}
+
+const dir = (P, Q) => Math.atan2(Q[1] - P[1], Q[0] - P[0]);
+
+// One arc per angle at its joint (kind "joint": between the two bones; kind "vertical": from straight up to the
+// segment, with a dashed upright line), then every number on top so no arc covers a label.
+function drawAngles(ctx, angles, u, pal, mirror) {
+  if (!angles.length) return;
+  const labels = [];
+  ctx.lineCap = "round";
+  for (const g of angles) {
+    const col = g.side === "L" ? pal.left : g.side === "R" ? pal.right : pal.mid;
+    let O;
+    let a0;
+    let d;
+    let r;
+    if (g.kind === "vertical") {
+      O = g.A;
+      const len = Math.hypot(g.B[0] - g.A[0], g.B[1] - g.A[1]);
+      r = Math.max(5 * u, 0.45 * len);
+      a0 = -Math.PI / 2;
+      d = dir(g.A, g.B) - a0;
+      ctx.setLineDash([2 * u, 2 * u]);
+      for (const pass of [0, 1]) {
+        ctx.strokeStyle = pass ? col : pal.outline;
+        ctx.lineWidth = pass ? 0.8 * u : 0.8 * u + pal.halo * u;
+        ctx.beginPath();
+        ctx.moveTo(O[0], O[1]);
+        ctx.lineTo(O[0], O[1] - 1.15 * r);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    } else {
+      O = g.B;
+      r = Math.max(4 * u, 0.3 * Math.min(Math.hypot(g.A[0] - O[0], g.A[1] - O[1]), Math.hypot(g.C[0] - O[0], g.C[1] - O[1])));
+      a0 = dir(O, g.A);
+      d = dir(O, g.C) - a0;
+    }
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d <= -Math.PI) d += 2 * Math.PI;
+    for (const pass of [0, 1]) {
+      ctx.strokeStyle = pass ? col : pal.outline;
+      ctx.lineWidth = pass ? 1.2 * u : 1.2 * u + pal.halo * u;
+      ctx.beginPath();
+      ctx.arc(O[0], O[1], r, a0, a0 + d, d < 0);
+      ctx.stroke();
+    }
+    labels.push({ O, mid: a0 + d / 2, r, text: `${Math.round(g.deg)}°`, col }); // the number goes on the bisector
+  }
+  const fs = 6.5 * u;
+  ctx.font = `700 ${fs}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const placed = []; // label boxes already drawn: a new label moves further out along its bisector until it is clear
+  const hits = (b) => placed.some((q) => Math.abs(q.x - b.x) < (q.w + b.w) / 2 && Math.abs(q.y - b.y) < (q.h + b.h) / 2);
+  for (const { O, mid, r, text, col } of labels) {
+    const w = ctx.measureText(text).width + 2.4 * u;
+    const h = fs + 1.6 * u;
+    let box = null;
+    for (let k = 0; k < 8 && (!box || hits(box)); k++) {
+      const dist = r + 6 * u + k * 0.9 * h;
+      box = { x: O[0] + Math.cos(mid) * dist, y: O[1] + Math.sin(mid) * dist, w, h };
+    }
+    placed.push(box);
+    const { x, y } = box;
+    ctx.save();
+    ctx.translate(x, y);
+    if (mirror) ctx.scale(-1, 1); // the canvas is flipped by CSS: flip the label back
+    ctx.fillStyle = pal.outline;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, h / 2);
+    ctx.fill();
+    ctx.fillStyle = col;
+    ctx.fillText(text, 0, 0.06 * fs);
+    ctx.restore();
   }
 }

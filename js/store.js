@@ -9,12 +9,13 @@ import { DETECTORS } from "./detectors.js";
 import { APP } from "./brand.js";
 import { PALETTES } from "./palettes.js";
 import { ms } from "./clock.js";
+import { ANGLE_IDS, DEFAULT_ANGLES, needsHands } from "./angles.js";
 
 const SAVE_KEY = `${APP.slug}.v1`;
 const KEEP = ["lang", "slots", "layout", "focus", "mirror", "res", "sideOpen", "adjust", "camSettings", "poseMinConf", "detector",
-  "mic", "recViews", "recScreen", "palette"]; // remembered
+  "mic", "recViews", "recScreen", "palette", "anglesOn", "angleSel", "angleViews"]; // remembered
 const LOGGED = new Set(["slot", "pick", "layout", "mirror", "screen", "res", "present", "rec", "adjust", "camSet", "camReset", "pose",
-  "share", "unshare", "hands", "poseConf", "detector", "mic", "palette", "snap"]);
+  "share", "unshare", "hands", "poseConf", "detector", "mic", "palette", "snap", "angles", "angleSel", "angleView"]);
 
 const initial = {
   lang: "vi",
@@ -45,6 +46,9 @@ const initial = {
   recViews: Array(MAX_VIEWS).fill(true), // which views are recorded (when they have a source)
   recScreen: false, // also record the whole screen (the grid as seen) as one video
   palette: "logo", // skeleton colours (palettes.js)
+  anglesOn: false, // show joint angles (degrees) on the views; needs detection (turned on with it)
+  angleSel: DEFAULT_ANGLES.slice(), // which angles (angles.js ids)
+  angleViews: Array(MAX_VIEWS).fill(true), // which views show them
   folderName: null, // name of the folder recordings and snapshots go to, once chosen (never saved: Chrome asks again after a reload)
   rec: null, // {stamp, at, parts: {views, audio, screen}} while recording
   notice: "",
@@ -77,6 +81,9 @@ function load() {
     if (Array.isArray(saved.recViews) && saved.recViews.length === MAX_VIEWS) s.recViews = saved.recViews.map(Boolean);
     if (typeof saved.recScreen === "boolean") s.recScreen = saved.recScreen;
     if (PALETTES.some((p) => p.id === saved.palette)) s.palette = saved.palette;
+    if (typeof saved.anglesOn === "boolean") s.anglesOn = saved.anglesOn;
+    if (Array.isArray(saved.angleSel)) s.angleSel = saved.angleSel.filter((id) => ANGLE_IDS.has(id));
+    if (Array.isArray(saved.angleViews) && saved.angleViews.length === MAX_VIEWS) s.angleViews = saved.angleViews.map(Boolean);
   } catch { /* nothing saved yet */ }
   return s;
 }
@@ -89,6 +96,9 @@ export function subscribe(fn) {
   subs.add(fn);
   return () => subs.delete(fn);
 }
+
+// Detection on (and the hand model too, if asked): what angles and hands need.
+const withPose = (s, hands) => ({ ...s, poseOn: true, handsOn: s.handsOn || hands, pose: s.poseOn ? s.pose : { state: "loading" } });
 
 function reduce(s, a) {
   switch (a.type) {
@@ -107,6 +117,23 @@ function reduce(s, a) {
       return s.recScreen === a.on ? s : { ...s, recScreen: a.on };
     case "palette":
       return s.palette === a.id ? s : { ...s, palette: a.id };
+    case "angles": { // on: detection on too (and hands, if a finger or wrist angle is chosen)
+      if (s.anglesOn === a.on) return s;
+      const next = { ...s, anglesOn: a.on };
+      return a.on ? withPose(next, needsHands(s.angleSel)) : next;
+    }
+    case "angleSel": { // a.id = toggle one angle (choosing one also turns angles on); a.ids = a whole set (presets)
+      const adding = a.id && !s.angleSel.includes(a.id);
+      const angleSel = a.ids ? a.ids.filter((id) => ANGLE_IDS.has(id)) : adding ? [...s.angleSel, a.id] : s.angleSel.filter((x) => x !== a.id);
+      const on = s.anglesOn || adding || (a.ids && a.ids.length > 0);
+      const next = { ...s, angleSel, anglesOn: on };
+      return on ? withPose(next, needsHands(angleSel)) : next;
+    }
+    case "angleView": {
+      const angleViews = s.angleViews.slice();
+      angleViews[a.i] = !angleViews[a.i];
+      return { ...s, angleViews };
+    }
     case "folder":
       return s.folderName === a.name ? s : { ...s, folderName: a.name };
     case "snap": // snapshots saved: logged with their file names
@@ -209,6 +236,7 @@ export function viewSnapshot(s) {
     detector: s.detector,
     poseMinConf: s.poseMinConf,
     palette: s.palette,
+    angles: s.anglesOn ? { shown: s.angleSel, views: s.angleViews.flatMap((on, i) => (on ? [i + 1] : [])) } : null,
     views: shown.map((i) => ({
       view: i + 1,
       camera: names[s.slots[i]] || s.slots[i],

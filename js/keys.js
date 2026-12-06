@@ -9,6 +9,7 @@ const KEYS = [
   ["m", (s) => ({ type: "mirror", i: effectiveFocus(s) })],
   ["y", (s) => ({ type: "pose", on: !s.poseOn })],
   ["t", (s) => ({ type: "hands", on: !s.handsOn })],
+  ["a", (s) => ({ type: "angles", on: !s.anglesOn })],
   ["d", (s) => ({ type: "detector", id: DETECTORS[(DETECTORS.findIndex((d) => d.id === s.detector) + 1) % DETECTORS.length].id })],
   ["h", (s) => ({ type: "side", open: !s.sideOpen })],
   ["p", (s) => ({ type: "present", on: !s.presenting })],

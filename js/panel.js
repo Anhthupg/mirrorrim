@@ -10,6 +10,7 @@ import { el, slider, clock } from "./dom.js";
 import { DETECTORS } from "./detectors.js";
 import { PALETTES } from "./palettes.js";
 import { meter } from "./meter.js";
+import { buildJointPicker } from "./joint-picker.js";
 import { APP } from "./brand.js";
 
 const SHARE_PICK = "pick:share"; // list entry that asks Chrome for a screen/window instead of naming a camera
@@ -157,6 +158,8 @@ export function buildPanel(root, api) {
     return { name, btn: el("button", { class: "pal", onclick: () => dispatch({ type: "palette", id: P.id }) }, sw(P.left), sw(P.right), name) };
   });
 
+  const picker = buildJointPicker({ dispatch, getState }); // joint angles: choose joints on drawings
+
   // ---- microphone ----
   const micAllow = el("button", { onclick: api.onAllowMic });
   const micSel = el("select", { class: "micsel", onchange: (e) => dispatch({ type: "mic", id: e.target.value || null }) });
@@ -192,6 +195,7 @@ export function buildPanel(root, api) {
     el("span", { class: "small muted" }, txt("pal_head")), el("div", { class: "seg pals" }, ...palBtns.map((x) => x.btn)),
     txt("pal_note", "p", { class: "muted small" }),
     conf.row, txt("conf_note", "p", { class: "muted small" }), poseInfo, handInfo, txt("pose_note", "p", { class: "muted small" }),
+    txt("ang_head", "h2"), picker.el,
     txt("rec_head", "h2"), el("span", { class: "small muted" }, txt("rec_what")),
     el("div", { class: "chks" }, ...recChecks.map((x) => x.row), el("label", { class: "chk" }, recScreenBox, txt("rec_screen"))),
     recAudio, txt("rec_clean", "p", { class: "muted small" }), recBtn, recInfo, folderInfo,
@@ -279,6 +283,7 @@ export function buildPanel(root, api) {
     conf.set(s.poseMinConf);
     poseInfo.textContent = poseText(s, L);
     handInfo.textContent = handText(s, L);
+    picker.update(s);
     palBtns.forEach((x, k) => {
       x.name.textContent = t(PALETTES[k].key, L);
       x.btn.classList.toggle("on", s.palette === PALETTES[k].id);

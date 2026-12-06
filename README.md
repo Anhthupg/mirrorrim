@@ -10,7 +10,7 @@ Dựng cho nghiên cứu *Seeing Strain*, nhưng ai có vài webcam ở nhà cũ
 
 **Dùng ngay / Use it:** https://anhthuphan.com/mirrorrim/ (Chrome trên máy tính; hình và tiếng chỉ ở trên máy bạn, không gửi đi đâu).
 
-**In English.** MirrorriM turns up to four wired cameras into one live, multi-angle mirror on a laptop or TV, so a musician can see themselves play from angles a wall mirror cannot show (side, back, above). It can share a screen or window into a view, draw a live skeleton (YOLO11 body + MediaPipe hands, or MediaPipe Holistic) in a choice of colour sets, adjust each picture, take snapshots, and record on one clock: each chosen view as a clean video, the microphone as its own sound file, optionally the whole screen as seen (with the skeleton and the sound), a raw skeleton file (JSON Lines) and an event log. An in-app guide explains how to share it on Zoom or Google Meet. Everything runs in the browser: video and sound never leave the computer. Built for the *Seeing Strain* study of musicians' movement; free to use at home. The name reads the same both ways, like a mirror.
+**In English.** MirrorriM turns up to four wired cameras into one live, multi-angle mirror on a laptop or TV, so a musician can see themselves play from angles a wall mirror cannot show (side, back, above). It can share a screen or window into a view, draw a live skeleton (YOLO11 body + MediaPipe hands, or MediaPipe Holistic) in a choice of colour sets, show joint angles in degrees (chosen by clicking joints on a body and a hand drawing; 2D, as each camera sees them), adjust each picture, take snapshots, and record on one clock: each chosen view as a clean video, the microphone as its own sound file, optionally the whole screen as seen (with the skeleton and the sound), a raw skeleton file (JSON Lines) and an event log. An in-app guide explains how to share it on Zoom or Google Meet. Everything runs in the browser: video and sound never leave the computer. Built for the *Seeing Strain* study of musicians' movement; free to use at home. The name reads the same both ways, like a mirror.
 
 ## Giấy phép / License
 
@@ -53,7 +53,7 @@ Cần Chrome. Trang phải chạy qua `localhost`, không mở thẳng file: Chr
    - Khử vọng, khử ồn, tự chỉnh âm lượng của trình duyệt đều **tắt**, vì chúng làm mỏng hay làm "thở" tiếng đàn. Dòng trạng thái ghi rõ Chrome thật sự đã áp gì (ví dụ "48 kHz · 2 kênh · … tắt").
    - Thanh mức tiếng: đỏ là quá to (vỡ tiếng), hạ mức thu xuống. Tiếng không phát ra loa (tránh hú).
 7. **Ghi lại** (lần đầu sẽ hỏi chọn thư mục; ảnh chụp và bản ghi cùng vào thư mục đó):
-   - **Thư mục:** Chrome không cho chọn thư mục người dùng (thư mục mang tên bạn) hay cả ổ đĩa, báo "contains system files". Hộp chọn mở sẵn ở **Phim (Movies)**: bấm "New Folder" tạo một thư mục riêng, ví dụ `Phim/MirrorriM`, rồi chọn nó. Tên thư mục hiện dưới nút Ghi. Đóng hộp chọn mà chưa chọn thì app báo bằng lời là chưa ghi gì.
+   - **Thư mục:** chọn thư mục nào cũng được, **trừ nguyên** thư mục nhà (mang tên bạn), Desktop, Documents, Downloads, Library và thư mục hệ thống: Chrome báo "contains system files". Thư mục con bên trong thì được, ví dụ `Desktop/MirrorriM` (bấm "New Folder" để tạo). Đây là luật của Chrome để trang web không ghi được vào cả Desktop hay cả thư mục nhà (danh sách trong mã Chromium, `chrome_file_system_access_permission_context.cc`); app không đổi được. Hộp chọn mở sẵn ở **Phim (Movies)** (được phép). Tên thư mục hiện dưới nút Ghi; đóng hộp chọn mà chưa chọn thì app báo bằng lời là chưa ghi gì.
    - **Ghi những gì:** đánh dấu từng góc (mặc định: mọi góc đang có nguồn) và, nếu muốn, **Cả màn hình** (lưới như đang thấy, thành một video, kèm tiếng). Tiếng được ghi nếu đã chọn micro.
    - Mọi phần bắt đầu cùng một lúc, ghi thẳng xuống đĩa từng giây (Chrome để tên tạm `….crswap` đến khi dừng). Khi dừng, app lưu thêm nhật ký `_log.json`.
    - **Video từng góc là hình gốc của camera, SẠCH**: không khung xương, không chỉnh hiển thị, không lật gương. Video cả màn hình thì đúng như đang thấy (lật gương, chỉnh hiển thị, khung xương nếu đang bật), không có chú thích tên.
@@ -69,6 +69,11 @@ Cần Chrome. Trang phải chạy qua `localhost`, không mở thẳng file: Chr
    - **Bàn tay, 21 điểm** (phím T): MediaPipe Hand Landmarker (Google, Apache-2.0) chạy trên một ô vuông quanh mỗi cổ tay YOLO tìm được (lệch theo hướng cẳng tay), nên bàn tay nhỏ trong khung rộng vẫn thấy. Góc nào YOLO không thấy cổ tay (ví dụ camera nhìn từ trên xuống chỉ thấy bàn tay) thì tìm bàn tay trên toàn khung hình. Chạy cách một khung để đỡ chậm. Bật bàn tay thì YOLO tự bật.
    - **Ngưỡng tin cậy điểm khớp** (0,2–0,8, mặc định 0,5): thấp hơn thì hiện nhiều khuỷu, cổ tay hơn (có điểm sai); cũng là ngưỡng để đi tìm bàn tay ở cổ tay. Khung xương không bao giờ vào video từng góc; nó có trong ảnh chụp và video cả màn hình. Nếu đang chiếu cho người chơi thì họ cũng thấy, nên cân nhắc với thiết kế nghiên cứu (nghiên cứu không dạy tư thế).
    - **Màu khung xương** (registry `js/palettes.js`): *Xanh / cam* (màu logo, mặc định), *Vàng / hồng sen* (tương phản cao, cho áo xanh hay cam), *Xanh đậm / đỏ, viền trắng* (nền sáng, áo trắng). Bên trái người chơi một màu, bên phải một màu. Chỉ đổi màu khung xương, không bao giờ đổi màu hình.
+   - **Số đo góc khớp, theo độ** (phím A; mục "Số đo góc khớp" trong menu): bấm vào khớp trên **hình người** (vẽ như trong gương: bên trái người chơi bên trái, màu bên trái) hoặc **hình bàn tay** để đo / thôi đo. Khớp đã chọn hiện đúng cung tròn được đo, y như trên video. Nút nhanh: Cánh tay · Mọi đốt ngón · Cổ và lưng · Bỏ hết; chọn góc camera nào hiện số (chip 1–4).
+     - Đo được: vai (hông–vai–khuỷu), khuỷu (vai–khuỷu–cổ tay), cổ tay (khuỷu của thân → cổ tay → khớp gốc ngón giữa của bàn tay; cần thấy cả khuỷu và bàn tay), đầu/cổ và lưng (so với phương thẳng đứng, 0° = thẳng), mọi đốt ngón (khớp gốc, giữa, đầu; mọi bàn tay thấy được). 180° = thẳng hàng.
+     - **Đây là góc nhìn thấy trong hình của camera đó (2D)**: đúng khi khớp cử động trong mặt phẳng đối diện camera (khuỷu nhìn từ bên hông); nhìn chéo thì số lệch. Góc thật (3D) cần ít nhất 2 camera đã hiệu chỉnh (còn làm tiếp).
+     - Cổ tay ghép với bàn tay ở GẦN cổ tay của thân nhất: khi hai tay bắt chéo, nó có thể ghép nhầm tay kia. Chọn đốt ngón thì bàn tay tự bật.
+     - Bảng số đo theo thời gian: `node tools/angles_csv.mjs <file>_skeleton.jsonl` → `<file>_angles.csv` (sinh từ file khung xương, cùng định nghĩa với màn hình, mọi khớp; ô trống = khung đó không đo được).
    - **File khung xương** (khi đang ghi và đang bật nhận diện): `…_skeleton.jsonl`, xem mục *Dữ liệu ghi được* dưới đây. Đây là **bản thô**.
 9. **Menu thu gọn** (phím H hoặc nút ‹): bảng điều khiển ẩn hẳn, các góc chiếm cả bề rộng. Nút ☰ nổi ở góc trên bên trái (hoặc phím H) mở lại.
 10. **Lưu nhật ký thao tác:** ghi mỗi lần đổi góc, bố cục, bật/tắt, lật gương, màu khung xương, micro, chụp ảnh, bắt đầu / dừng ghi, kèm giờ (ISO) và `ms` tính từ lúc mở trang.
@@ -120,6 +125,8 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `js/skeleton-log.js` | File khung xương thô (JSONL): phần đầu giải thích trường + mỗi khung một dòng |
 | `js/composite.js`, `js/tick-worker.js` | Cả màn hình như đang thấy, vẽ vào một canvas (cho ảnh chụp và video cả màn hình); nhịp vẽ chạy trong worker để không chậm khi cửa sổ bị che |
 | `js/palettes.js` | Registry màu khung xương |
+| `js/angles.js` | Registry số đo góc khớp (3 điểm theo tên điểm) + hàm tính, dùng chung cho màn hình và `tools/angles_csv.mjs` |
+| `js/joint-picker.js` | Bộ chọn khớp bằng hình (hình người như trong gương + hình bàn tay), vẽ từ registry khung xương và registry góc |
 | `js/meter.js` | Thanh mức tiếng micro (đọc thẳng từ luồng tiếng, không qua state) |
 | `js/panel.js` | Bảng điều khiển (thu gọn được), dựng một lần từ các registry; `update()` chỉ đổi chữ, giá trị, lớp |
 | `js/stage.js` | Sân khấu: mỗi góc một ô (video + lớp vẽ + nhãn), xếp theo `arrange()` |
@@ -144,10 +151,12 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `css/app.css` | Một giao diện tối theo màu logo (xanh = bật / bên trái, cam = bên phải); dùng hết khung, không giới hạn bề rộng |
 | `tools/no_emoji.py` | Hàng rào không emoji, tự thử hai chiều |
 | `tools/remux.sh` | Sửa thời lượng / mục lục file .webm sau buổi (ffmpeg -c copy, không nén lại) |
+| `tools/angles_check.mjs` | Kiểm hai chiều phép đo góc (vuông 90°, thẳng 180°, điểm không chắc thì không ra số, tên điểm có thật) |
+| `tools/angles_csv.mjs` | File khung xương → bảng số đo góc theo thời gian (CSV, sinh ra, chạy lại được) |
 | `tools/hands_check.mjs` | Kiểm hai chiều phần giữ bàn tay ổn định (gộp tay trùng, giữ bên cũ); chạy bằng Node, không cần trình duyệt |
 | `tools/smoke.mjs` | Test khói trong Chrome headless với camera và micro GIẢ: ghi, chụp, kiểm từng file, console sạch (ĐẠT / TRƯỢT) |
 
-Kiểm: `python3 tools/no_emoji.py` · `node tools/hands_check.mjs` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
+Kiểm: `python3 tools/no_emoji.py` · `node tools/hands_check.mjs` · `node tools/angles_check.mjs` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
 
 ## Còn làm tiếp
 

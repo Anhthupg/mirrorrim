@@ -152,6 +152,44 @@ export const STRINGS = {
     vi: "Bên trái người chơi một màu, bên phải một màu. Áo hay nền trùng màu khung xương thì chọn bộ khác. Chỉ đổi màu khung xương, không đổi màu hình.",
   },
 
+  ang_head: { en: "Joint angles (degrees)", vi: "Số đo góc khớp (độ)" },
+  ang_on: { en: "Show joint angles (A)", vi: "Bật số đo góc (A)" },
+  ang_off: { en: "Hide joint angles (A)", vi: "Tắt số đo góc (A)" },
+  ang_pick: {
+    en: "Click a joint on the drawings to measure it; click again to stop. The arc shows what is measured, as on the video.",
+    vi: "Bấm vào khớp trên hình để đo; bấm lần nữa để thôi. Cung tròn cho thấy góc được đo, y như trên video.",
+  },
+  ang_fig_body: { en: "Body and arms, as in a mirror", vi: "Thân và cánh tay, như trong gương" },
+  ang_fig_hand: { en: "Fingers (every hand that is seen)", vi: "Ngón tay (mọi bàn tay thấy được)" },
+  side_L: { en: "left", vi: "trái" },
+  side_R: { en: "right", vi: "phải" },
+  ang_named: { en: "{side} {joint}", vi: "{joint} {side}" }, // word order differs: "left elbow" / "khuỷu tay trái"
+  ang_n_shoulder: { en: "shoulder", vi: "vai" },
+  ang_n_elbow: { en: "elbow", vi: "khuỷu tay" },
+  ang_n_wrist: { en: "wrist", vi: "cổ tay" },
+  ang_n_neck: { en: "head / neck (0° = upright)", vi: "đầu / cổ (0° = thẳng đứng)" },
+  ang_n_trunk: { en: "back (0° = upright)", vi: "lưng (0° = thẳng đứng)" },
+  fg_thumb: { en: "thumb", vi: "ngón cái" },
+  fg_index: { en: "index finger", vi: "ngón trỏ" },
+  fg_middle: { en: "middle finger", vi: "ngón giữa" },
+  fg_ring: { en: "ring finger", vi: "ngón áp út" },
+  fg_pinky: { en: "little finger", vi: "ngón út" },
+  jl_mcp: { en: "base knuckle", vi: "khớp gốc" },
+  jl_pip: { en: "middle joint", vi: "khớp giữa" },
+  jl_dip: { en: "end joint", vi: "khớp đầu" },
+  jl_ip: { en: "end joint", vi: "khớp đầu" },
+  ang_pre_arms: { en: "Arms", vi: "Cánh tay" },
+  ang_pre_fingers: { en: "All finger joints", vi: "Mọi đốt ngón" },
+  ang_pre_posture: { en: "Neck and back", vi: "Cổ và lưng" },
+  ang_pre_none: { en: "Clear", vi: "Bỏ hết" },
+  ang_views: { en: "Show on views:", vi: "Hiện ở góc:" },
+  ang_chosen: { en: "Measuring ({n}): {list}", vi: "Đang đo ({n}): {list}" },
+  ang_chosen_none: { en: "No joint chosen yet.", vi: "Chưa chọn khớp nào." },
+  ang_note: {
+    en: "180° = in a straight line. These are angles AS THIS CAMERA SEES THEM (2D): right when the joint moves in a plane facing the camera (an elbow seen from the side); seen at a slant, the number is off. The wrist needs the elbow and the hand in the picture; finger joints turn the hand model on.",
+    vi: "180° = thẳng hàng. Đây là góc NHÌN THẤY trong hình của camera này (2D): đúng khi khớp cử động trong mặt phẳng đối diện camera (ví dụ khuỷu nhìn từ bên hông); nhìn chéo thì số lệch. Cổ tay cần thấy cả khuỷu và bàn tay; chọn đốt ngón thì bàn tay tự bật.",
+  },
+
   mic_head: { en: "Microphone (sound)", vi: "Micro (ghi tiếng)" },
   mic_allow: { en: "Allow microphone", vi: "Cho phép dùng micro" },
   mic_none: { en: "(no sound)", vi: "(không ghi tiếng)" },
@@ -198,13 +236,13 @@ export const STRINGS = {
   snap_screen: { en: "Snapshot the screen", vi: "Chụp cả màn hình" },
   snapped: { en: "Saved {n} pictures (PNG) to the chosen folder.", vi: "Đã lưu {n} ảnh (PNG) vào thư mục đã chọn." },
   folder_hint: {
-    en: "The first Record or Snapshot asks for a folder. Choose (or make, with “New Folder”) a folder of its own, e.g. Movies/MirrorriM: Chrome refuses your home folder and the disk itself (“contains system files”).",
-    vi: "Lần đầu bấm Ghi hay Chụp, Chrome hỏi chọn thư mục. Hãy chọn (hoặc bấm “New Folder” để tạo) một thư mục riêng, ví dụ Phim/MirrorriM: Chrome không cho chọn thư mục người dùng hay cả ổ đĩa (“contains system files”).",
+    en: "The first Record or Snapshot asks for a folder. Any folder works EXCEPT the whole home, Desktop, Documents or Downloads folder (Chrome says “contains system files”); a folder inside them is fine, e.g. Desktop/MirrorriM (make it with “New Folder”).",
+    vi: "Lần đầu bấm Ghi hay Chụp, Chrome hỏi chọn thư mục. Chọn thư mục nào cũng được, TRỪ nguyên thư mục nhà, Desktop, Documents hay Downloads (Chrome báo “contains system files”); thư mục con bên trong thì được, ví dụ Desktop/MirrorriM (bấm “New Folder” để tạo).",
   },
   folder_now: { en: "Saving to the folder: {name}", vi: "Lưu vào thư mục: {name}" },
   folder_cancel: {
-    en: "No folder chosen, so nothing was recorded or saved. If Chrome said “contains system files”: press “Choose a different folder”, make a folder of its own (e.g. Movies/MirrorriM) and choose it.",
-    vi: "Chưa chọn thư mục nên chưa ghi / chưa lưu gì. Nếu Chrome báo “contains system files”: bấm “Choose a different folder”, tạo một thư mục riêng (ví dụ Phim/MirrorriM) rồi chọn nó.",
+    en: "No folder chosen, so nothing was recorded or saved. If Chrome said “contains system files”: press “Choose a different folder”, go INTO Desktop (or Documents, Movies…), make a folder with “New Folder” (e.g. MirrorriM) and choose it.",
+    vi: "Chưa chọn thư mục nên chưa ghi / chưa lưu gì. Nếu Chrome báo “contains system files”: bấm “Choose a different folder”, đi VÀO trong Desktop (hoặc Documents, Phim…), bấm “New Folder” tạo một thư mục (ví dụ MirrorriM) rồi chọn nó.",
   },
   saved: { en: "Saved {n} files to the chosen folder.", vi: "Đã lưu {n} file vào thư mục đã chọn." },
   no_fs: {
@@ -245,8 +283,8 @@ export const STRINGS = {
     vi: "Bấm vào một góc để phóng to; bấm góc lớn để quay lại.",
   },
   keys: {
-    en: "Keys: 1–4 enlarge a view · G F S R layout · B screen on/off · M mirror · Y detection · D model · T hands · H menu · P show to player · Esc back",
-    vi: "Phím: 1–4 phóng to một góc · G F S R bố cục · B bật/tắt màn hình · M lật gương · Y nhận diện · D model · T bàn tay · H menu · P chiếu cho người chơi · Esc quay lại",
+    en: "Keys: 1–4 enlarge a view · G F S R layout · B screen on/off · M mirror · Y detection · D model · T hands · A joint angles · H menu · P show to player · Esc back",
+    vi: "Phím: 1–4 phóng to một góc · G F S R bố cục · B bật/tắt màn hình · M lật gương · Y nhận diện · D model · T bàn tay · A số đo góc · H menu · P chiếu cho người chơi · Esc quay lại",
   },
 };
 

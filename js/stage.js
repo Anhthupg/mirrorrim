@@ -8,6 +8,7 @@ import { el } from "./dom.js";
 import * as overlay from "./overlay.js";
 import { APP } from "./brand.js";
 import { palette } from "./palettes.js";
+import { measure } from "./angles.js";
 
 const viewFilter = (a) => (a.bright === 100 && a.contrast === 100 ? "none" : `brightness(${a.bright}%) contrast(${a.contrast}%)`);
 
@@ -69,7 +70,9 @@ export function buildStage(root, { dispatch, getState, getStream }) {
   function drawPose(i, people, vw, vh, hands = []) {
     const s = getState();
     if (!s.poseOn) return overlay.clear(tiles[i].canvas);
-    overlay.draw(tiles[i].canvas, tiles[i].tile.getBoundingClientRect(), { people, hands, vw, vh, minConf: s.poseMinConf, pal: palette(s.palette) });
+    const angles = s.anglesOn && s.angleViews[i] ? measure(people, hands, s.angleSel, s.poseMinConf) : [];
+    overlay.draw(tiles[i].canvas, tiles[i].tile.getBoundingClientRect(), { people, hands, vw, vh, minConf: s.poseMinConf,
+      pal: palette(s.palette), angles, mirror: shownMirrored(s, i) });
   }
 
   function clearPose() {
