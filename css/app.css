@@ -147,6 +147,7 @@ button.pal { display: flex; align-items: center; gap: 6px; text-align: left; fon
 .jp .jt.L .arc { stroke: var(--jp-left); }   .jp .jt.L.on .dot { fill: var(--jp-left); }
 .jp .jt.R .arc { stroke: var(--jp-right); }  .jp .jt.R.on .dot { fill: var(--jp-right); }
 .jp .jt.mid .arc { stroke: var(--ink); }     .jp .jt.mid.on .dot { fill: var(--ink); }
+.jp .jt.holistic .dot { stroke-dasharray: 1 2.5; } /* measurable only with MediaPipe Holistic (tooltip says so) */
 .jp .chips { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
 .jp .chip { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-weight: 650; }
 

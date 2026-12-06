@@ -20,6 +20,11 @@ export const ANGLES = [
       // wrist: forearm (body elbow → hand wrist) against the hand (hand wrist → middle-finger knuckle); needs the body's
       // elbow AND the hand found at that wrist
       { id: `wrist_${s}`, joint: "wrist", side: s, part: "wrist", kind: "joint", pts: [`${side(s)}_elbow`, "wrist", "middle_finger_mcp"], fig: "body" },
+      // legs: hip = trunk against thigh (about 90° sitting upright, 180° standing); knee; ankle needs a foot point,
+      // which only MediaPipe Holistic has (YOLO's COCO points stop at the ankle)
+      arm("hip", s, [`${side(s)}_shoulder`, `${side(s)}_hip`, `${side(s)}_knee`]),
+      arm("knee", s, [`${side(s)}_hip`, `${side(s)}_knee`, `${side(s)}_ankle`]),
+      arm("ankle", s, [`${side(s)}_knee`, `${side(s)}_ankle`, `${side(s)}_foot_index`]),
   ]),
   { id: "neck", joint: "neck", part: "body", kind: "vertical", pts: ["mid:left_shoulder,right_shoulder", "mid:left_ear,right_ear"], fig: "body" },
   { id: "trunk", joint: "trunk", part: "body", kind: "vertical", pts: ["mid:left_hip,right_hip", "mid:left_shoulder,right_shoulder"], fig: "body" },
@@ -36,11 +41,20 @@ export const ANGLES = [
   }),
 ];
 
+// Which skeleton formats can measure each body angle (all its points exist there), derived from skeletons.js:
+// the picker says when an angle needs MediaPipe Holistic.
+for (const a of ANGLES) {
+  if (a.part === "hand") continue;
+  const names = a.part === "wrist" ? [a.pts[0]] : a.pts.flatMap((n) => (n.startsWith("mid:") ? n.slice(4).split(",") : [n]));
+  a.formats = Object.keys(SKELETONS).filter((f) => names.every((n) => SKELETONS[f].names.includes(n)));
+}
+
 export const ANGLE_IDS = new Set(ANGLES.map((a) => a.id));
 
 // Quick sets for the picker's buttons (computed from the list above).
 export const ANGLE_PRESETS = [
   { key: "ang_pre_arms", ids: ANGLES.filter((a) => ["shoulder", "elbow", "wrist"].includes(a.joint)).map((a) => a.id) },
+  { key: "ang_pre_legs", ids: ANGLES.filter((a) => ["hip", "knee", "ankle"].includes(a.joint)).map((a) => a.id) },
   { key: "ang_pre_fingers", ids: ANGLES.filter((a) => a.part === "hand").map((a) => a.id) },
   { key: "ang_pre_posture", ids: ANGLES.filter((a) => a.kind === "vertical").map((a) => a.id) },
   { key: "ang_pre_none", ids: [] },

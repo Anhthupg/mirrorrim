@@ -15,6 +15,7 @@ const BODY = {
   left_shoulder: [64, 76], right_shoulder: [136, 76], left_elbow: [46, 124], right_elbow: [154, 124],
   left_wrist: [40, 170], right_wrist: [160, 170], left_hip: [82, 162], right_hip: [118, 162],
   left_knee: [78, 214], right_knee: [122, 214], left_ankle: [76, 262], right_ankle: [124, 262],
+  left_foot_index: [60, 276], right_foot_index: [140, 276],
 };
 const BODY_HAND = { L: [34, 192], R: [166, 192] }; // the small hand drawn past each wrist (stands for the hand's knuckles)
 const HAND = Object.fromEntries(HAND21_NAMES.map((n, i) => [n, [
@@ -55,10 +56,10 @@ export function angleName(a, L) {
 }
 
 export function buildJointPicker({ dispatch, getState }) {
-  const coco = SKELETONS.coco17;
+  const body = SKELETONS.mp33; // the richest body format: its lines include the feet
   const bones = (lines, names, at) => lines.filter(([a, b]) => at[names[a]] && at[names[b]])
     .map(([a, b]) => svg("line", { class: "bone", x1: at[names[a]][0], y1: at[names[a]][1], x2: at[names[b]][0], y2: at[names[b]][1] }));
-  const sideLabels = ["L", "R"].map((s) => svg("text", { class: `sideword ${s}`, x: s === "L" ? 46 : 154, y: 290, "text-anchor": "middle" }));
+  const sideLabels = ["L", "R"].map((s) => svg("text", { class: `sideword ${s}`, x: s === "L" ? 30 : 170, y: 296, "text-anchor": "middle" }));
 
   const joints = ANGLES.map((a) => {
     const P = figPts(a);
@@ -66,7 +67,7 @@ export function buildJointPicker({ dispatch, getState }) {
     const arc = svg("path", { class: "arc", d: arcPath(a, P) });
     const dot = svg("circle", { class: "dot", cx: at[0], cy: at[1], r: a.fig === "hand" ? 6.5 : 8 });
     const tip = svg("title");
-    const g = svg("g", { class: `jt ${a.side ? a.side : "mid"}`, role: "button", tabindex: "0",
+    const g = svg("g", { class: `jt ${a.side ? a.side : "mid"}${a.formats && !a.formats.includes("coco17") ? " holistic" : ""}`, role: "button", tabindex: "0",
       onclick: () => dispatch({ type: "angleSel", id: a.id }),
       onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dispatch({ type: "angleSel", id: a.id }); } } },
     svg("circle", { class: "hit", cx: at[0], cy: at[1], r: a.fig === "hand" ? 11 : 15 }), arc, dot, tip);
@@ -77,7 +78,7 @@ export function buildJointPicker({ dispatch, getState }) {
     svg("circle", { class: "head", cx: 100, cy: 30, r: 17 }),
     svg("line", { class: "bone", x1: 100, y1: 47, x2: 100, y2: 76 }),
     svg("line", { class: "bone", x1: 100, y1: 76, x2: 100, y2: 162 }),
-    ...bones(coco.lines.filter(([a, b]) => ![a, b].some((k) => /nose|eye|ear/.test(coco.names[k]))), coco.names, BODY), // the head is the circle
+    ...bones(body.lines.filter(([a, b]) => ![a, b].some((k) => /nose|eye|ear/.test(body.names[k]))), body.names, BODY), // the head is the circle
     ...["L", "R"].flatMap((s) => [
       svg("line", { class: "bone", x1: BODY[`${s === "L" ? "left" : "right"}_wrist`][0], y1: 170, x2: BODY_HAND[s][0], y2: BODY_HAND[s][1] }),
       svg("circle", { class: "palm", cx: BODY_HAND[s][0], cy: BODY_HAND[s][1], r: 7 }),
@@ -122,7 +123,7 @@ export function buildJointPicker({ dispatch, getState }) {
       const on = s.angleSel.includes(j.a.id);
       j.g.classList.toggle("on", on);
       j.g.setAttribute("aria-pressed", String(on));
-      j.tip.textContent = angleName(j.a, L);
+      j.tip.textContent = angleName(j.a, L) + (j.a.formats && !j.a.formats.includes(s.detector === "yolo" ? "coco17" : "mp33") ? ` ${t("ang_only_holistic", L)}` : "");
     }
     ANGLE_PRESETS.forEach((P, k) => { presets[k].textContent = t(P.key, L); });
     viewsWord.textContent = t("ang_views", L);
@@ -130,7 +131,9 @@ export function buildJointPicker({ dispatch, getState }) {
       c.classList.toggle("on", s.angleViews[i]);
       c.hidden = !s.slots[i];
     });
-    const names = ANGLES.filter((a) => s.angleSel.includes(a.id)).map((a) => angleName(a, L));
+    const fmt = s.detector === "yolo" ? "coco17" : "mp33"; // an angle the chosen model cannot measure is marked
+    const names = ANGLES.filter((a) => s.angleSel.includes(a.id))
+      .map((a) => angleName(a, L) + (a.formats && !a.formats.includes(fmt) ? ` ${t("ang_only_holistic", L)}` : ""));
     chosen.textContent = names.length ? t("ang_chosen", L, { n: names.length, list: names.join(", ") }) : t("ang_chosen_none", L);
     note.textContent = t("ang_note", L);
   }

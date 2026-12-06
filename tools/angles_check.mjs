@@ -59,7 +59,17 @@ check("cổ tay khi bàn tay ở xa cổ tay của thân → không ra số", me
 const known = new Set([...SKELETONS.coco17.names, ...SKELETONS.mp33.names, ...HAND21_NAMES]);
 const missing = ANGLES.flatMap((a) => a.pts.flatMap((n) => (n.startsWith("mid:") ? n.slice(4).split(",") : [n]))).filter((n) => !known.has(n));
 check("mọi tên điểm trong registry đều có thật", missing.length === 0, missing.join(", "));
-const inBoth = ANGLES.filter((a) => a.part === "body").every((a) => a.pts.every((n) => (n.startsWith("mid:") ? n.slice(4).split(",") : [n]).every((x) => SKELETONS.coco17.names.includes(x) && SKELETONS.mp33.names.includes(x))));
-check("số đo thân dùng được cho cả YOLO (COCO 17) và Holistic (MediaPipe 33)", inBoth);
+const byFmt = Object.fromEntries(ANGLES.filter((x) => x.formats).map((x) => [x.id, x.formats.join("+")]));
+check("mọi số đo thân đo được với ít nhất một model", ANGLES.filter((x) => x.formats).every((x) => x.formats.length > 0));
+check("cổ chân chỉ với Holistic (YOLO không có điểm bàn chân); gối, hông với cả hai", byFmt.ankle_L === "mp33" && byFmt.knee_L === "coco17+mp33" && byFmt.hip_R === "coco17+mp33", `cổ chân: ${byFmt.ankle_L}, gối: ${byFmt.knee_L}`);
+
+// legs
+p = person({ left_shoulder: [100, 0], left_hip: [100, 100], left_knee: [200, 100], left_ankle: [200, 200] }); // sitting upright, shin down
+m = measure([p], [], ["hip_L", "knee_L", "ankle_L"]);
+check("ngồi thẳng: hông 90°, gối 90°", near(deg(m, "hip_L"), 90) && near(deg(m, "knee_L"), 90), `${deg(m, "hip_L")?.toFixed(1)}°, ${deg(m, "knee_L")?.toFixed(1)}°`);
+check("cổ chân với YOLO → không ra số (không bịa)", deg(m, "ankle_L") === undefined);
+const mp = (pts) => ({ fmt: "mp33", kpts: SKELETONS.mp33.names.map((n) => (pts[n] ? [...pts[n], 0.9] : [0, 0, 0])) });
+m = measure([mp({ left_knee: [200, 100], left_ankle: [200, 200], left_foot_index: [260, 200] })], [], ["ankle_L"]);
+check("cổ chân với Holistic, bàn chân vuông góc ống chân → 90°", near(deg(m, "ankle_L"), 90), deg(m, "ankle_L")?.toFixed(1));
 
 process.exit(results.every(Boolean) ? 0 : 1);
