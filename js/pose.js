@@ -1,7 +1,8 @@
 // Live pose detection engine. ONE loop takes the visible views in turn, runs the chosen detector (registry
-// detectors.js, loaded on first use) and hands the result to draw(). Detections are drawn, not stored:
-// they are a view, not data.
+// detectors.js, loaded on first use) and hands the result to draw() and to onResult(). Detections are drawn, not
+// kept in state; while recording, main.js writes each result to the raw skeleton file (skeleton-log.js).
 import { DETECTORS } from "./detectors.js";
+import { ms } from "./clock.js";
 
 // Read by the loop on every frame; main.js keeps it in line with state.
 export const opts = { minConf: 0.5, hands: false, detector: "yolo" };
@@ -11,8 +12,10 @@ const failed = new Map(); // detector id → error (not retried until the page r
 let gen = 0; // each start() gets a new generation; an older loop stops at its next step
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// getTargets() → [{i, video}] visible live views; draw(i, people, w, h, hands); onStatus({state, label, fps, …}).
-export function start({ getTargets, draw, onStatus }) {
+// getTargets() → [{i, video}] visible live views; draw(i, people, w, h, hands); onStatus({state, label, fps, …});
+// onResult({ms, i, det, model, w, h, people, hands, handsSearched}): ms = the moment the frame was taken from the
+// video for detection, on the session clock (clock.js).
+export function start({ getTargets, draw, onStatus, onResult }) {
   const my = ++gen;
   const alive = () => my === gen;
   (async () => {
@@ -51,9 +54,12 @@ export function start({ getTargets, draw, onStatus }) {
       const v = T.video;
       if (v.readyState < 2 || !v.videoWidth) { await sleep(30); continue; }
       try {
+        const at = ms();
         const r = await d.mod.detect(v, T.i, opts);
         if (!alive()) break;
         draw(T.i, r.people, v.videoWidth, v.videoHeight, opts.hands ? r.hands : []);
+        onResult?.({ ms: at, i: T.i, det: id, model: d.label, w: v.videoWidth, h: v.videoHeight, people: r.people,
+          hands: r.hands, handsSearched: opts.hands && r.handsFresh });
         if (opts.hands) handsMax = Math.max(handsMax, r.hands.length);
       } catch (e) {
         onStatus({ state: "error", name: e.message || e.name });

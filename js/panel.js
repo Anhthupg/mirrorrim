@@ -1,13 +1,15 @@
 // The control panel (left, collapsible). Built ONCE from the registries (STRINGS, LAYOUTS, RESOLUTIONS,
 // VIEW_FILTERS, CAM_CONTROLS, MAX_VIEWS); update(state) only changes text, values and classes, so an open
 // dropdown or a dragged slider is never rebuilt under the user. The one rebuilt part is a view's camera-settings
-// block, and only when that camera's capabilities change.
-import { t } from "./strings.js";
-import { MAX_VIEWS, LAYOUTS, RESOLUTIONS } from "./layouts.js";
+// block, and only when that camera's capabilities change. (Also from PALETTES, SHARE_GUIDE and the microphone list.)
+import { t, SHARE_GUIDE } from "./strings.js";
+import { MAX_VIEWS, LAYOUTS, RESOLUTIONS, activeSlots } from "./layouts.js";
 import { VIEW_FILTERS, CAM_CONTROLS, defaultAdjust } from "./controls.js";
-import { allNames, isShare } from "./names.js";
+import { allNames, micNames, isShare } from "./names.js";
 import { el, slider, clock } from "./dom.js";
 import { DETECTORS } from "./detectors.js";
+import { PALETTES } from "./palettes.js";
+import { meter } from "./meter.js";
 import { APP } from "./brand.js";
 
 const SHARE_PICK = "pick:share"; // list entry that asks Chrome for a screen/window instead of naming a camera
@@ -20,8 +22,31 @@ function statusText(s, id, L) {
   if (!st) return ["", ""];
   if (st.state === "live") return [`${st.w} × ${st.h} · ${st.fps}/s`, "live"];
   if (st.state === "opening") return [t("opening", L) + (st.attempt ? ` (${t("attempt", L, { n: st.attempt })})` : ""), "opening"];
-  const why = t(`err_${st.name}`, L);
-  return [`${t("error", L)}: ${why === `err_${st.name}` ? st.name : why}`, "error"];
+  return [`${t("error", L)}: ${errText(st.name, L)}`, "error"];
+}
+
+// An error name in words: the microphone's own wording first (mic_err_*), then the general one (err_*).
+function errText(name, L, prefix = "") {
+  for (const key of [`${prefix}err_${name}`, `err_${name}`]) if (t(key, L) !== key) return t(key, L);
+  return name;
+}
+
+function micText(s, L) {
+  const M = s.micStatus;
+  if (M.state === "live") {
+    const proc = M.on?.length ? t("mic_proc_on", L, { list: M.on.join(", ") }) : t("mic_proc_off", L);
+    return [t("mic_live", L, { rate: M.rate ? Math.round(M.rate / 100) / 10 : "?", ch: M.ch ?? "?", proc }), "live"];
+  }
+  if (M.state === "opening") return [t("opening", L), "opening"];
+  if (M.state === "error") return [`${t("error", L)}: ${errText(M.name, L, "mic_")}`, "error"];
+  return ["", ""];
+}
+
+// "3 views + sound + whole screen + skeleton" while recording.
+function recWhat(s, L) {
+  const P = s.rec.parts;
+  return [P.views ? t("rec_part_views", L, { n: P.views }) : "", P.audio ? t("rec_part_audio", L) : "",
+    P.screen ? t("rec_part_screen", L) : "", s.poseOn ? t("rec_part_skel", L) : ""].filter(Boolean).join(" + ");
 }
 
 function poseText(s, L) {
@@ -126,8 +151,30 @@ export function buildPanel(root, api) {
     commit: (value) => dispatch({ type: "poseConf", value }) });
   const poseInfo = el("p", { class: "muted small" });
   const handInfo = el("p", { class: "muted small" });
+  const palBtns = PALETTES.map((P) => {
+    const sw = (c) => el("i", { class: "sw", style: `background:${c};box-shadow:0 0 0 2px ${P.outline}` }); // swatch from the registry
+    const name = el("span");
+    return { name, btn: el("button", { class: "pal", onclick: () => dispatch({ type: "palette", id: P.id }) }, sw(P.left), sw(P.right), name) };
+  });
+
+  // ---- microphone ----
+  const micAllow = el("button", { onclick: api.onAllowMic });
+  const micSel = el("select", { class: "micsel", onchange: (e) => dispatch({ type: "mic", id: e.target.value || null }) });
+  const micSt = el("span", { class: "st" });
+  const micMeter = meter(api.getMic);
+
+  // ---- recording: what to record, then record; snapshots ----
+  const recChecks = Array.from({ length: MAX_VIEWS }, (_, i) => {
+    const box = el("input", { type: "checkbox", onchange: () => dispatch({ type: "recView", i }) });
+    const name = el("span");
+    return { box, name, row: el("label", { class: "chk" }, box, name) };
+  });
+  const recScreenBox = el("input", { type: "checkbox", onchange: (e) => dispatch({ type: "recScreen", on: e.target.checked }) });
+  const recAudio = el("p", { class: "muted small" });
   const recBtn = el("button", { class: "rec", onclick: api.onRecord });
   const recInfo = el("p", { class: "muted" });
+  const snapViewsBtn = el("button", { onclick: api.onSnapViews });
+  const snapScreenBtn = el("button", { onclick: api.onSnapScreen });
   const logBtn = el("button", { onclick: api.onExportLog });
   const sourceLink = el("a", { class: "small", href: APP.source, target: "_blank", rel: "noopener" });
 
@@ -135,17 +182,26 @@ export function buildPanel(root, api) {
     el("header", { class: "brand" }, el("img", { class: "logo", src: "logo.svg", alt: APP.name }), txt("tagline", "p", { class: "tagline" })),
     el("div", { class: "topbar" }, hideBtn, langBtn),
     allowBtn, found, el("div", { class: "slots" }, ...views.map((v) => v.card)),
+    txt("mic_head", "h2"), micAllow, micSel, micSt, micMeter.row, txt("mic_note", "p", { class: "muted small" }),
     txt("layout", "h2"), el("div", { class: "seg" }, ...layoutBtns),
     txt("resolution", "h2"), resSel, screenBtn,
     el("div", { class: "row2" }, presentBtn, fullBtn),
     txt("pose_head", "h2"), el("div", { class: "row2" }, poseBtn, handsBtn),
     el("span", { class: "small muted" }, txt("det_head")), el("div", { class: "seg" }, ...detBtns), detNote,
+    el("span", { class: "small muted" }, txt("pal_head")), el("div", { class: "seg pals" }, ...palBtns.map((x) => x.btn)),
+    txt("pal_note", "p", { class: "muted small" }),
     conf.row, txt("conf_note", "p", { class: "muted small" }), poseInfo, handInfo, txt("pose_note", "p", { class: "muted small" }),
-    recBtn, recInfo, logBtn, txt("hint_click", "p", { class: "muted small" }), txt("keys", "p", { class: "muted small" }),
+    txt("rec_head", "h2"), el("span", { class: "small muted" }, txt("rec_what")),
+    el("div", { class: "chks" }, ...recChecks.map((x) => x.row), el("label", { class: "chk" }, recScreenBox, txt("rec_screen"))),
+    recAudio, txt("rec_clean", "p", { class: "muted small" }), recBtn, recInfo,
+    el("div", { class: "row2" }, snapViewsBtn, snapScreenBtn), logBtn,
+    el("details", { class: "guide" }, txt("zg_head", "summary"), el("ol", {}, ...SHARE_GUIDE.map((k) => txt(k, "li")))),
+    txt("hint_click", "p", { class: "muted small" }), txt("keys", "p", { class: "muted small" }),
     el("footer", { class: "foot" }, txt("privacy", "p", { class: "muted small" }), sourceLink)),
   railBtn); // railBtn floats over the stage while the menu is hidden
 
   let optionsKey = "";
+  let micOptionsKey = "";
   function update(s) {
     const L = s.lang;
     const names = allNames(s);
@@ -222,10 +278,49 @@ export function buildPanel(root, api) {
     conf.set(s.poseMinConf);
     poseInfo.textContent = poseText(s, L);
     handInfo.textContent = handText(s, L);
+    palBtns.forEach((x, k) => {
+      x.name.textContent = t(PALETTES[k].key, L);
+      x.btn.classList.toggle("on", s.palette === PALETTES[k].id);
+    });
+
+    // microphone: before permission Chrome gives no list, so the button asks first
+    const mics = micNames(s);
+    const hasMics = s.mics.some((m) => m.label);
+    micAllow.hidden = hasMics;
+    micAllow.textContent = t("mic_allow", L);
+    micSel.hidden = !hasMics;
+    const micKey = L + "|" + s.mics.map((m) => m.id + ":" + m.label).join("|");
+    if (micKey !== micOptionsKey) {
+      micOptionsKey = micKey;
+      micSel.replaceChildren(el("option", { value: "" }, t("mic_none", L)), ...s.mics.map((m) => el("option", { value: m.id }, mics[m.id])));
+    }
+    const micPicked = s.mic && s.mics.some((m) => m.id === s.mic) ? s.mic : "";
+    if (micSel.value !== micPicked) micSel.value = micPicked;
+    micSel.disabled = !!s.rec; // a new microphone mid-recording would end the sound file
+    const [mt, mc] = s.mic && !micPicked && hasMics ? [t("mic_missing", L), "error"] : micText(s, L);
+    micSt.textContent = mt;
+    micSt.className = "st " + mc;
+    micMeter.run(s.micStatus.state === "live");
+
+    // what to record
+    recChecks.forEach((x, i) => {
+      x.row.hidden = !s.slots[i];
+      x.box.checked = s.recViews[i];
+      x.box.disabled = !!s.rec;
+      x.name.textContent = t("rec_view", L, { n: i + 1, name: names[s.slots[i]] || "" });
+    });
+    recScreenBox.checked = s.recScreen;
+    recScreenBox.disabled = !!s.rec;
+    recAudio.textContent = s.micStatus.state === "live" ? t("rec_audio_yes", L, { name: mics[s.mic] || "" }) : t("rec_audio_no", L);
     recBtn.textContent = t(s.rec ? "stop" : "record", L);
     recBtn.classList.toggle("on", !!s.rec);
     recBtn.disabled = !api.canRecord;
-    recInfo.textContent = !api.canRecord ? t("no_fs", L) : s.rec ? t("recording", L, { n: s.rec.n, time: clock(Date.now() - s.rec.at) }) : s.notice;
+    recInfo.textContent = !api.canRecord ? t("no_fs", L) : s.rec ? t("recording", L, { what: recWhat(s, L), time: clock(Date.now() - s.rec.at) }) : s.notice;
+    const anyView = activeSlots(s).length > 0;
+    snapViewsBtn.textContent = t("snap_views", L);
+    snapScreenBtn.textContent = t("snap_screen", L);
+    snapViewsBtn.disabled = !api.canSave || !anyView;
+    snapScreenBtn.disabled = !api.canSave || !anyView;
     logBtn.textContent = t("export_log", L, { n: s.log.length });
     sourceLink.textContent = t("source", L, { license: APP.license, url: APP.source.replace("https://", "") });
   }

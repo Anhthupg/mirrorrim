@@ -85,13 +85,14 @@ export async function detect(video, view, opts) {
   const lb = letterbox(video);
   const out = await session.run({ [session.inputNames[0]]: new ort.Tensor("float32", input, [1, 3, S, S]) });
   const people = decode(out[session.outputNames[0]].data, lb);
-  if (!opts.hands || !hands.ready()) return { people, hands: [] };
+  if (!opts.hands || !hands.ready()) return { people, hands: [], handsFresh: false };
   const c = handCache.get(view) || { frame: 0, hands: [] };
-  if (c.frame % 2 === 0) {
+  const handsFresh = c.frame % 2 === 0; // hands are searched on every 2nd frame of a view; between, the last ones are drawn
+  if (handsFresh) {
     c.hands = people.flatMap((p) => hands.aroundWrists(video, p, opts.minConf));
     if (!c.hands.length) c.hands = hands.wholeFrame(video);
   }
   c.frame += 1;
   handCache.set(view, c);
-  return { people, hands: c.hands };
+  return { people, hands: c.hands, handsFresh };
 }

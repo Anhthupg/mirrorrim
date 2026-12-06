@@ -48,6 +48,10 @@ export const STRINGS = {
   err_NotAllowedError: { en: "Chrome is not allowed to use the camera", vi: "Chrome chưa được phép dùng camera" },
   err_NotFoundError: { en: "camera not found", vi: "không tìm thấy camera" },
   missing: { en: "not plugged in", vi: "không thấy (đã rút?)" },
+  err_FolderGone: {
+    en: "the chosen folder was deleted or moved: press again to choose a folder",
+    vi: "thư mục đã chọn bị xoá hoặc dời đi: bấm lại để chọn thư mục",
+  },
   error: { en: "error", vi: "lỗi" },
 
   adjust: { en: "Adjust picture", vi: "Chỉnh hình" },
@@ -136,19 +140,96 @@ export const STRINGS = {
     vi: "Thấp hơn: hiện nhiều khuỷu, cổ tay hơn (có điểm sai); cao hơn: chỉ hiện điểm chắc chắn.",
   },
   pose_note: {
-    en: "The skeleton is drawn on screen only, not in recordings. If the screen is shown to the player, they see it too.",
-    vi: "Khung xương chỉ vẽ trên màn hình, không vào bản ghi. Nếu đang chiếu cho người chơi thì họ cũng thấy.",
+    en: "The skeleton is drawn on screen only: it is never in the views' own videos. It is in the whole-screen snapshot and recording, and while recording every detected frame also goes to a raw skeleton file (.jsonl). If the screen is shown to the player, they see it too.",
+    vi: "Khung xương chỉ vẽ trên màn hình, không bao giờ vào video của từng góc. Nó có trong ảnh chụp và video cả màn hình; khi đang ghi, mỗi khung đã nhận diện cũng vào một file khung xương thô (.jsonl). Nếu đang chiếu cho người chơi thì họ cũng thấy.",
+  },
+  pal_head: { en: "Skeleton colours", vi: "Màu khung xương" },
+  pal_logo: { en: "Blue / orange (logo)", vi: "Xanh / cam (logo)" },
+  pal_contrast: { en: "Yellow / magenta (high contrast)", vi: "Vàng / hồng sen (tương phản cao)" },
+  pal_dark: { en: "Dark blue / red, white outline (light background)", vi: "Xanh đậm / đỏ, viền trắng (nền sáng)" },
+  pal_note: {
+    en: "The player's left side one colour, right side the other. If clothes or the background match the skeleton, pick another set. Only the skeleton changes colour, never the picture.",
+    vi: "Bên trái người chơi một màu, bên phải một màu. Áo hay nền trùng màu khung xương thì chọn bộ khác. Chỉ đổi màu khung xương, không đổi màu hình.",
   },
 
-  record: { en: "● Record all views", vi: "● Ghi hình mọi góc" },
+  mic_head: { en: "Microphone (sound)", vi: "Micro (ghi tiếng)" },
+  mic_allow: { en: "Allow microphone", vi: "Cho phép dùng micro" },
+  mic_none: { en: "(no sound)", vi: "(không ghi tiếng)" },
+  mic_n: { en: "Microphone", vi: "Micro" }, // a microphone with no name yet: "Microphone 1"
+  mic_live: { en: "{rate} kHz · {ch} ch · {proc}", vi: "{rate} kHz · {ch} kênh · {proc}" },
+  mic_proc_off: {
+    en: "echo cancellation, noise suppression, auto gain: off (sound as it is)",
+    vi: "khử vọng, khử ồn, tự chỉnh âm lượng: tắt (tiếng giữ nguyên)",
+  },
+  mic_proc_on: { en: "Chrome kept on: {list}", vi: "Chrome vẫn bật: {list}" },
+  mic_missing: { en: "the chosen microphone is not plugged in", vi: "không thấy micro đã chọn (đã rút?)" },
+  mic_note: {
+    en: "Sound is saved as its own file (Opus, 192 kbps), started together with the videos. Nothing is played to the speakers. The bar shows the level: red means too loud (clipping), turn the input down.",
+    vi: "Tiếng lưu thành file riêng (Opus, 192 kbps), bắt đầu cùng lúc với video. Không phát ra loa. Thanh cho thấy mức tiếng: đỏ là quá to (bị vỡ tiếng), hạ mức thu xuống.",
+  },
+  mic_err_NotReadableError: { en: "the microphone is busy or cannot be read", vi: "micro đang bận hoặc không đọc được" },
+  mic_err_NotAllowedError: { en: "Chrome is not allowed to use the microphone", vi: "Chrome chưa được phép dùng micro" },
+  mic_err_NotFoundError: { en: "microphone not found", vi: "không tìm thấy micro" },
+  mic_err_OverconstrainedError: { en: "the microphone cannot run with these settings", vi: "micro không chạy được với cài đặt này" },
+  mic_err_ended: { en: "the microphone was unplugged or stopped", vi: "micro đã bị rút ra hoặc ngừng" },
+
+  rec_head: { en: "Record", vi: "Ghi lại" },
+  rec_what: { en: "What to record", vi: "Ghi những gì" },
+  rec_view: { en: "View {n} · {name}", vi: "Góc {n} · {name}" },
+  rec_screen: { en: "Whole screen: the grid as seen, as one video, with sound", vi: "Cả màn hình: lưới như đang thấy, thành một video, kèm tiếng" },
+  rec_audio_yes: { en: "+ sound: {name}", vi: "+ tiếng: {name}" },
+  rec_audio_no: { en: "no sound (no microphone chosen above)", vi: "không ghi tiếng (chưa chọn micro ở trên)" },
+  rec_clean: {
+    en: "Each view's video is the camera's own picture: no skeleton, no display adjustment, not mirrored. With detection on, a raw skeleton file (.jsonl) is saved too.",
+    vi: "Video từng góc là hình gốc của camera: không khung xương, không chỉnh hiển thị, không lật gương. Đang bật nhận diện thì lưu thêm file khung xương thô (.jsonl).",
+  },
+  rec_nothing: {
+    en: "Nothing to record: tick a view or the whole screen, or choose a microphone.",
+    vi: "Chưa có gì để ghi: đánh dấu một góc hoặc cả màn hình, hoặc chọn micro.",
+  },
+  rec_part_views: { en: "{n} views", vi: "{n} góc" },
+  rec_part_audio: { en: "sound", vi: "tiếng" },
+  rec_part_screen: { en: "whole screen", vi: "cả màn hình" },
+  rec_part_skel: { en: "skeleton", vi: "khung xương" },
+  record: { en: "● Record", vi: "● Ghi" },
   stop: { en: "■ Stop recording", vi: "■ Dừng ghi" },
-  recording: { en: "Recording {n} views · {time}", vi: "Đang ghi {n} góc · {time}" },
+  recording: { en: "Recording {what} · {time}", vi: "Đang ghi {what} · {time}" },
+  snap_views: { en: "Snapshot each view", vi: "Chụp từng góc" },
+  snap_screen: { en: "Snapshot the screen", vi: "Chụp cả màn hình" },
+  snapped: { en: "Saved {n} pictures (PNG) to the chosen folder.", vi: "Đã lưu {n} ảnh (PNG) vào thư mục đã chọn." },
   saved: { en: "Saved {n} files to the chosen folder.", vi: "Đã lưu {n} file vào thư mục đã chọn." },
   no_fs: {
     en: "Recording needs Chrome (it saves straight to a folder).",
     vi: "Ghi hình cần Chrome (lưu thẳng vào một thư mục).",
   },
   export_log: { en: "Save event log ({n})", vi: "Lưu nhật ký thao tác ({n})" },
+
+  // How to share on a video call: one list item per key in SHARE_GUIDE (below), in that order.
+  zg_head: { en: "Share on Zoom / Google Meet", vi: "Chia sẻ qua Zoom / Google Meet" },
+  zg_window: {
+    en: "In Zoom or Meet press Share screen and choose the Chrome WINDOW that has MirrorriM open (the whole screen is not needed). Then press P here: the menu hides and the others see only the views (Esc brings it back).",
+    vi: "Trong Zoom hay Meet bấm Chia sẻ màn hình, chọn CỬA SỔ Chrome đang mở MirrorriM (không cần chia sẻ cả màn hình). Rồi bấm P ở đây: menu ẩn đi, người xem chỉ thấy các góc (Esc để hiện lại).",
+  },
+  zg_mirror: {
+    en: "A mirrored view reaches them mirrored too. To show them the true picture, untick “mirror” for that view.",
+    vi: "Góc nào đang lật gương thì người xem cũng thấy hình lật. Muốn họ thấy hình thật thì bỏ ô “lật gương” của góc đó.",
+  },
+  zg_zoom: {
+    en: "Instrument sound on Zoom (desktop app only; the browser version has no such setting): Settings → Audio → tick “Original sound for musicians” (some versions put it under “Audio profile”). Then turn it on in the meeting: the button at the top left, or the ^ next to the microphone. Check it in every meeting: it can switch back off.",
+    vi: "Tiếng đàn qua Zoom (chỉ app Zoom trên máy tính; bản chạy trong trình duyệt không có): Settings (Cài đặt) → Audio (Âm thanh) → đánh dấu “Original sound for musicians” (tiếng gốc cho nhạc công; có bản để trong mục “Audio profile”). Rồi bật nó trong cuộc họp: nút ở góc trên bên trái, hoặc dấu ^ cạnh nút micro. Mỗi cuộc họp nên kiểm lại: có khi nó tự tắt.",
+  },
+  zg_meet: {
+    en: "Google Meet has no musician mode. Turn noise cancellation off: More options (⋮) → Settings → Audio → Noise cancellation (only some accounts have it).",
+    vi: "Google Meet không có chế độ cho nhạc công. Tắt lọc tiếng ồn: Tuỳ chọn khác (⋮) → Cài đặt → Âm thanh → Noise cancellation / Khử tiếng ồn (chỉ một số tài khoản có).",
+  },
+  zg_obs: {
+    en: "To make MirrorriM appear as a camera (instead of sharing a window): in OBS Studio (free) add a capture of the Chrome window (on a Mac: macOS Screen Capture → Window), press “Start Virtual Camera”, then choose the camera “OBS Virtual Camera” in Zoom or Meet. The first time, macOS asks to allow OBS's camera extension.",
+    vi: "Muốn MirrorriM hiện như một camera (thay vì chia sẻ cửa sổ): trong OBS Studio (miễn phí) thêm nguồn chụp cửa sổ Chrome (trên Mac: macOS Screen Capture → Window), bấm “Start Virtual Camera”, rồi trong Zoom hay Meet chọn camera “OBS Virtual Camera”. Lần đầu macOS sẽ hỏi cho phép phần mở rộng camera của OBS.",
+  },
+  zg_local: {
+    en: "Pictures and sound leave this computer only through Zoom or Meet, while you share. MirrorriM itself sends nothing.",
+    vi: "Hình và tiếng chỉ rời máy qua chính Zoom/Meet, khi bạn chia sẻ. MirrorriM không gửi gì đi.",
+  },
   empty_stage: { en: "Choose up to four cameras on the left.", vi: "Chọn tối đa bốn camera ở bên trái." },
   hint_click: {
     en: "Click a view to enlarge it; click the large view to go back.",
@@ -159,6 +240,9 @@ export const STRINGS = {
     vi: "Phím: 1–4 phóng to một góc · G F S R bố cục · B bật/tắt màn hình · M lật gương · Y nhận diện · D model · T bàn tay · H menu · P chiếu cho người chơi · Esc quay lại",
   },
 };
+
+// The Zoom / Meet guide, in order (panel.js builds one list item per key).
+export const SHARE_GUIDE = ["zg_window", "zg_mirror", "zg_zoom", "zg_meet", "zg_obs", "zg_local"];
 
 export function t(key, lang, vars = {}) {
   const entry = STRINGS[key];

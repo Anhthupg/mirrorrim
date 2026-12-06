@@ -1,18 +1,18 @@
 // Draws skeletons (any format in skeletons.js) and hands (21 points) on a view's canvas, matched to how the video
 // is shown (object-fit: contain). Mirroring comes from the canvas's CSS class, same as the video.
-// Visibility: every line and dot gets a dark outline first (two passes), and thickness grows with the size of the
+// Colours come from the palette registry (palettes.js): player's left one colour, right another.
+// Visibility: every line and dot gets an outline first (two passes), and thickness grows with the size of the
 // view, so the drawing stays visible on light skin, wood and big screens.
 import { SKELETONS, HAND21 } from "./skeletons.js";
 
-const COLOR = { left: "#00d0ff", right: "#ff9f1c", mid: "#ffffff" };
-const OUTLINE = "rgba(0,0,0,0.7)";
 const TIPS = new Set([4, 8, 12, 16, 20]); // fingertips: drawn larger
 
 export function clear(canvas) {
   canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
 }
 
-export function draw(canvas, box, { people, hands = [], vw, vh, minConf }) {
+export function draw(canvas, box, { people, hands = [], vw, vh, minConf, pal }) {
+  const COLOR = pal;
   const dpr = window.devicePixelRatio || 1;
   const W = Math.round(box.width * dpr);
   const H = Math.round(box.height * dpr);
@@ -48,19 +48,19 @@ export function draw(canvas, box, { people, hands = [], vw, vh, minConf }) {
   }
 
   ctx.lineCap = "round";
-  for (const pass of [0, 1]) { // 0 = dark outline, 1 = colour
+  for (const pass of [0, 1]) { // 0 = outline, 1 = colour
     for (const [A, B, col, w] of segs) {
-      ctx.strokeStyle = pass ? col : OUTLINE;
-      ctx.lineWidth = pass ? w : w + 1.6 * u;
+      ctx.strokeStyle = pass ? col : pal.outline;
+      ctx.lineWidth = pass ? w : w + pal.halo * u;
       ctx.beginPath();
       ctx.moveTo(A[0], A[1]);
       ctx.lineTo(B[0], B[1]);
       ctx.stroke();
     }
     for (const [P, col, r] of dots) {
-      ctx.fillStyle = pass ? col : OUTLINE;
+      ctx.fillStyle = pass ? col : pal.outline;
       ctx.beginPath();
-      ctx.arc(P[0], P[1], pass ? r : r + 0.8 * u, 0, Math.PI * 2);
+      ctx.arc(P[0], P[1], pass ? r : r + (pal.halo / 2) * u, 0, Math.PI * 2);
       ctx.fill();
     }
   }

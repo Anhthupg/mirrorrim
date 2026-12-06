@@ -1,44 +1,96 @@
-// Records every visible camera at the same moment, straight into a folder the user picks (Chrome's
-// File System Access API), one .webm per view plus the event log. Chunks go to disk every second, so a
-// long session does not fill memory. All recorders start in the same tick, on the same clock as the log.
-import { APP } from "./brand.js";
+// Records one session into the chosen folder (folder.js). Every part starts in the same tick, and every start and
+// stop is written down on the session clock (clock.js), so the files line up with each other and with the log:
+//  · one .webm per chosen view, straight from the camera: CLEAN (no skeleton, no display adjustment, not mirrored)
+//  · the microphone as its own sound file (.webm, Opus), if a microphone is chosen and working
+//  · the whole screen as seen (composite.js: the grid, mirrored as shown, skeleton if on), with the sound, if chosen
+//  · the raw skeleton file (skeleton-log.js), opened at the first detection while recording
+//  · at stop: the event log (_log.json) with the list of files and their start_ms / stop_ms
+// Timing, measured 6/12/2026 (headless Chrome 158): a camera or sound file's own length matched stop_ms − start_ms
+// within ~15–60 ms; the whole-screen file's "start" event came ~300 ms after its first frame, so start_call_ms (the
+// tick every part was started in) is written too. For frame-exact sync between files, clap once at the start.
+// Chunks go to disk every second, so a long session does not fill memory (Chrome keeps each file as
+// "<name>.crswap" until stop, then gives it its real name).
+import * as folder from "./folder.js";
+import * as skeletonLog from "./skeleton-log.js";
+import { ms } from "./clock.js";
 
-let dir = null;
-let recs = [];
+// Formats, best first: the first one this Chrome supports is used (the log says which).
+const FORMATS = {
+  view: { mimes: ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"] },
+  audio: { mimes: ["audio/webm;codecs=opus", "audio/webm"], opts: { audioBitsPerSecond: 192000 } },
+  screen: { mimes: ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"] },
+};
 
-const safe = (s) => String(s).replace(/[^\w.-]+/g, "_").slice(0, 40);
+let session = null; // {stamp, parts: [...], skeleton: writer|null}
 
-export const canRecord = () => typeof window.showDirectoryPicker === "function" && typeof MediaRecorder === "function";
+export const canRecord = () => folder.canSave() && typeof MediaRecorder === "function";
+export const active = () => !!session;
 
-// Must be called straight from a click (the folder picker needs a user gesture).
-export async function start(views) {
-  dir = dir || (await window.showDirectoryPicker({ id: APP.slug, mode: "readwrite" }));
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
-  recs = [];
-  for (const v of views) { // v = {view, name, stream}
-    const fh = await dir.getFileHandle(`${APP.slug}_${stamp}_view${v.view}_${safe(v.name)}.webm`, { create: true });
-    const w = await fh.createWritable();
-    const mr = new MediaRecorder(v.stream, { mimeType: mime });
-    const r = { mr, w, chain: Promise.resolve() };
-    mr.ondataavailable = (e) => { if (e.data.size) r.chain = r.chain.then(() => w.write(e.data)); };
-    recs.push(r);
+const describe = (p) => ({
+  file: p.file, kind: p.kind, ...(p.view ? { view: p.view } : {}), ...(p.name ? { source: p.name } : {}),
+  mime: p.mime, start_ms: p.start_ms, stop_ms: p.stop_ms, ...(p.frame ? { frame: p.frame } : {}), ...(p.error ? { error: p.error } : {}),
+});
+
+// sources = {views: [{view, name, stream}], audio: {name, stream} | null, screen: {stream, width, height} | null}
+// Must be called straight from a click or key (the folder picker needs one the first time).
+export async function start({ views, audio, screen }) {
+  await folder.folder();
+  const stamp = folder.stamp();
+  const plan = [
+    ...views.map((v) => ({ kind: "view", view: v.view, name: v.name, stream: v.stream, file: folder.fileName(stamp, [`view${v.view}`, v.name], "webm") })),
+    ...(audio ? [{ kind: "audio", name: audio.name, stream: audio.stream, file: folder.fileName(stamp, ["audio", audio.name], "webm") }] : []),
+    ...(screen ? [{ kind: "screen", stream: screen.stream, frame: `${screen.width}x${screen.height}`, file: folder.fileName(stamp, ["screen"], "webm") }] : []),
+  ];
+  const parts = [];
+  try {
+    for (const p of plan) {
+      const F = FORMATS[p.kind];
+      const mime = F.mimes.find((m) => MediaRecorder.isTypeSupported(m));
+      const w = await folder.open(p.file);
+      const part = { ...p, mime, w, chain: Promise.resolve(), start_ms: null, stop_ms: null };
+      part.mr = new MediaRecorder(p.stream, { mimeType: mime, ...(F.opts || {}) });
+      part.mr.ondataavailable = (e) => { if (e.data.size) part.chain = part.chain.then(() => w.write(e.data)); };
+      part.mr.onstart = () => { part.start_ms = ms(); };
+      part.mr.onerror = (e) => { part.error = e.error?.name || "error"; };
+      part.stopped = new Promise((res) => { part.mr.onstop = () => { part.stop_ms ??= ms(); res(); }; });
+      parts.push(part);
+    }
+  } catch (e) {
+    await Promise.all(parts.map((p) => p.w.abort().catch(() => {})));
+    throw e;
   }
-  recs.forEach((r) => r.mr.start(1000));
-  return { stamp, n: recs.length };
+  session = { stamp, parts, skeleton: null, start_call_ms: ms() };
+  parts.forEach((p) => p.mr.start(1000)); // same tick
+  return { stamp, files: parts.map(describe) };
 }
 
-export async function stop(stamp, logText) {
-  await Promise.all(recs.map((r) => new Promise((res) => { r.mr.onstop = res; r.mr.stop(); })));
-  for (const r of recs) {
-    await r.chain;
-    await r.w.close();
+// One skeleton line while recording; the skeleton file is opened at the first one.
+export function skeleton(line) {
+  if (!session) return;
+  session.skeleton ||= Object.assign(skeletonLog.writer(folder.fileName(session.stamp, ["skeleton"], "jsonl"), skeletonLog.header(session.stamp)), { start_ms: line.ms });
+  session.skeleton.add(line);
+  session.skeleton.stop_ms = line.ms;
+}
+
+// Stops every part, closes the files, then writes the event log: logText({stamp, start_call_ms, stop_call_ms, files})
+// gives its text.
+export async function stop(logText) {
+  const s = session;
+  if (!s) return 0;
+  session = null;
+  const stop_call_ms = ms();
+  s.parts.forEach((p) => { if (p.mr.state !== "inactive") p.mr.stop(); }); // a part whose source ended has stopped already
+  await Promise.all(s.parts.map((p) => p.stopped));
+  for (const p of s.parts) {
+    await p.chain.catch((e) => { p.error ||= e.name || "write"; });
+    await p.w.close().catch((e) => { p.error ||= e.name || "close"; });
   }
-  const fh = await dir.getFileHandle(`${APP.slug}_${stamp}_log.json`, { create: true });
-  const w = await fh.createWritable();
-  await w.write(logText);
-  await w.close();
-  const n = recs.length + 1;
-  recs = [];
-  return n;
+  const files = s.parts.map(describe);
+  if (s.skeleton) {
+    const r = await s.skeleton.close();
+    files.push({ file: s.skeleton.name, kind: "skeleton", lines: r.lines, first_ms: s.skeleton.start_ms, last_ms: s.skeleton.stop_ms, ...(r.error ? { error: r.error } : {}) });
+  }
+  const logName = folder.fileName(s.stamp, ["log"], "json");
+  await folder.save(logName, logText({ stamp: s.stamp, start_call_ms: s.start_call_ms, stop_call_ms, files }));
+  return files.length + 1;
 }

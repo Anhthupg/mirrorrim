@@ -1,29 +1,39 @@
-// Wiring: store ↔ components ↔ side effects (cameras, screen sharing, recording, pose). Nothing here renders by hand.
+// Wiring: store ↔ components ↔ side effects (cameras, microphone, screen sharing, recording, snapshots, pose).
+// Nothing here renders by hand.
 import { dispatch, subscribe, getState, viewSnapshot } from "./store.js";
 import * as media from "./media.js";
 import * as rec from "./recorder.js";
 import * as pose from "./pose.js";
 import * as hands from "./hands.js";
+import * as folder from "./folder.js";
+import * as composite from "./composite.js";
+import * as skeletonLog from "./skeleton-log.js";
 import { buildPanel } from "./panel.js";
 import { buildStage } from "./stage.js";
 import { bindKeys } from "./keys.js";
 import { activeSlots } from "./layouts.js";
-import { allNames } from "./names.js";
+import { allNames, micNames } from "./names.js";
+import { PAGE_OPENED, ms } from "./clock.js";
 import { APP } from "./brand.js";
 import { t } from "./strings.js";
 
-const pageStart = new Date().toISOString();
-
-function logDocument() {
+// The event log document. recording = {stamp, start_call_ms, stop_call_ms, files} when saved at the end of a recording
+// (every file's start_ms / stop_ms on the same clock).
+function logDocument(recording = null) {
   const s = getState();
   const names = allNames(s);
+  const mics = micNames(s);
   return JSON.stringify({
     app: APP.name,
-    page_opened: pageStart,
+    page_opened: PAGE_OPENED,
     saved: new Date().toISOString(),
-    note: "ms = milliseconds since the page opened (same clock for all views and recordings)",
+    note: "ms = milliseconds since the page opened: one clock for this log, every recorded file (start_ms, stop_ms) and the skeleton file. Wall time = page_opened + ms.",
+    note_vi: "ms = mili giây từ lúc mở trang: một đồng hồ cho nhật ký này, mọi file ghi (start_ms, stop_ms) và file khung xương. Giờ thật = page_opened + ms.",
+    ...(recording ? { recording } : {}),
     sources: [...s.devices.map((d) => ({ name: names[d.id], label: d.label })),
-      ...Object.keys(s.shares).map((id) => ({ name: names[id], label: s.shares[id].label, surface: s.shares[id].kind, shared_screen: true }))],
+      ...Object.keys(s.shares).map((id) => ({ name: names[id], label: s.shares[id].label, surface: s.shares[id].kind, shared_screen: true })),
+      ...s.mics.map((m) => ({ name: mics[m.id], label: m.label, microphone: true, chosen: m.id === s.mic }))],
+    microphone: s.mic ? { name: mics[s.mic] || null, status: s.micStatus } : null,
     now: viewSnapshot(s),
     entries: s.log,
   }, null, 1);
@@ -32,7 +42,8 @@ function logDocument() {
 async function refresh() {
   media.clearFailed(); // a replug or a new device list: failed cameras get another chance
   try {
-    dispatch({ type: "devices", devices: await media.listCameras() });
+    const { cams, mics } = await media.listDevices();
+    dispatch({ type: "devices", devices: cams, mics });
   } catch (e) {
     dispatch({ type: "permError", name: e.name });
   }
@@ -57,6 +68,16 @@ async function onAllow() {
   autoFill();
 }
 
+async function onAllowMic() {
+  try {
+    await media.unlockMic();
+  } catch (e) {
+    dispatch({ type: "micStatus", status: { state: "error", name: e.name } });
+    return;
+  }
+  await refresh();
+}
+
 async function onShare(i) {
   try {
     await media.shareScreen(i, dispatch);
@@ -67,39 +88,94 @@ async function onShare(i) {
   }
 }
 
+// An error in words (strings.js err_<name>, else its name). AbortError = the folder chooser was closed: nothing to say.
+const say = (e) => {
+  if (e.name === "AbortError") return;
+  const L = getState().lang;
+  const why = t(`err_${e.name}`, L);
+  dispatch({ type: "notice", text: `${t("error", L)}: ${why === `err_${e.name}` ? e.name || e.message : why}` });
+};
+
+let screenRec = null; // the whole-screen canvas stream while recording
 async function onRecord() {
   const s = getState();
   if (s.rec) {
-    const stamp = s.rec.stamp;
     dispatch({ type: "rec", rec: null, action: "stop" });
-    const n = await rec.stop(stamp, logDocument());
-    dispatch({ type: "notice", text: t("saved", getState().lang, { n }) });
+    try {
+      const n = await rec.stop(logDocument);
+      dispatch({ type: "notice", text: t("saved", getState().lang, { n }) });
+    } catch (e) {
+      say(e);
+    } finally {
+      screenRec?.stop();
+      screenRec = null;
+    }
     return;
   }
   const names = allNames(s);
-  const views = activeSlots(s)
+  const views = activeSlots(s).filter((i) => s.recViews[i])
     .map((i) => ({ view: i + 1, name: names[s.slots[i]], stream: media.getStream(s.slots[i]) }))
     .filter((v) => v.stream);
-  if (!views.length) return;
+  const micStream = s.micStatus.state === "live" ? media.getMic() : null;
+  const audio = micStream ? { name: micNames(s)[s.mic], stream: micStream } : null;
+  if (!views.length && !s.recScreen && !audio) return dispatch({ type: "notice", text: t("rec_nothing", s.lang) });
   try {
-    const r = await rec.start(views);
-    dispatch({ type: "rec", rec: { stamp: r.stamp, at: Date.now(), n: r.n }, action: "start", notice: "" });
+    let screen = null;
+    if (s.recScreen) {
+      screenRec = composite.stream(stage.scene);
+      screen = { stream: new MediaStream([...screenRec.stream.getVideoTracks(), ...(micStream ? micStream.getAudioTracks() : [])]),
+        width: screenRec.width, height: screenRec.height };
+    }
+    const r = await rec.start({ views, audio, screen });
+    dispatch({ type: "rec", rec: { stamp: r.stamp, at: Date.now(), parts: { views: views.length, audio: !!audio, screen: !!screen } },
+      action: "start", files: r.files.map((f) => f.file), notice: "" });
   } catch (e) {
-    if (e.name !== "AbortError") dispatch({ type: "notice", text: `${t("error", s.lang)}: ${e.name}` });
+    screenRec?.stop();
+    screenRec = null;
+    say(e);
   }
+}
+
+// Snapshots: every frame is taken at the click (drawn at once), then the folder is asked for (first time), then saved.
+async function saveSnaps(kind, takes) {
+  const at = ms();
+  try {
+    await folder.folder();
+    const st = folder.stamp();
+    const files = [];
+    for (const { parts, blob } of takes) {
+      const b = await blob;
+      if (!b) continue;
+      const name = folder.fileName(st, ["snap", ...parts], "png");
+      await folder.save(name, b);
+      files.push(name);
+    }
+    dispatch({ type: "snap", kind, taken_ms: at, files, notice: t("snapped", getState().lang, { n: files.length }) });
+  } catch (e) {
+    say(e);
+  }
+}
+function onSnapViews() {
+  const s = getState();
+  const names = allNames(s);
+  saveSnaps("views", activeSlots(s).map((i) => ({ parts: [`view${i + 1}`, names[s.slots[i]]], blob: stage.frame(i) })));
+}
+function onSnapScreen() {
+  saveSnaps("screen", [{ parts: ["screen"], blob: composite.snapshot(stage.scene()) }]);
 }
 
 function onExportLog() {
   const a = document.createElement("a"); // not inserted in the page: a one-off download link
   a.href = URL.createObjectURL(new Blob([logDocument()], { type: "application/json" }));
-  a.download = `${APP.slug}_log_${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+  a.download = `${APP.slug}_log_${folder.stamp()}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 const root = document.getElementById("app");
 const panel = buildPanel(root, {
-  dispatch, getState, onAllow, onShare, onRecord, onExportLog, canRecord: rec.canRecord(),
+  dispatch, getState, onAllow, onAllowMic, onShare, onRecord, onExportLog, onSnapViews, onSnapScreen,
+  canRecord: rec.canRecord(), canSave: folder.canSave(), getMic: media.getMic,
   onReopen: (id) => media.reopen(id, getState(), dispatch),
 });
 const stage = buildStage(root, { dispatch, getState, getStream: media.getStream });
@@ -122,6 +198,12 @@ async function syncHands(s) {
     handsLoading = false;
   }
 }
+// While recording, every detected frame also goes to the raw skeleton file.
+function onPoseResult(r) {
+  if (!rec.active()) return;
+  const s = getState();
+  rec.skeleton(skeletonLog.line(r, allNames(s)[s.slots[r.i]] || null));
+}
 function syncPose(s) {
   if (s.poseOn && !poseRunning) {
     poseRunning = true;
@@ -129,6 +211,7 @@ function syncPose(s) {
       getTargets: stage.poseTargets,
       draw: stage.drawPose,
       onStatus: (st) => { if (getState().poseOn) dispatch({ type: "poseStatus", status: st }); },
+      onResult: onPoseResult,
     });
   } else if (!s.poseOn && poseRunning) {
     pose.stop();

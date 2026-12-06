@@ -1,19 +1,27 @@
 // The one state object and its one writer path (dispatch → reduce). Components subscribe; nothing else mutates state.
 // The event log is DERIVED from the action stream: every action in LOGGED appends one entry with a snapshot
-// of what the player sees after it (layout, large view, screen on/off, mirror, display adjustments, pose overlay).
+// of what the player sees after it (layout, large view, screen on/off, mirror, display adjustments, pose overlay,
+// skeleton colours), timed on the session clock (clock.js).
 import { MAX_VIEWS, LAYOUTS, RESOLUTIONS, activeSlots, effectiveFocus } from "./layouts.js";
 import { VIEW_FILTERS, CAM_CONTROLS, defaultAdjust } from "./controls.js";
 import { allNames, isShare, shownMirrored } from "./names.js";
 import { DETECTORS } from "./detectors.js";
 import { APP } from "./brand.js";
+import { PALETTES } from "./palettes.js";
+import { ms } from "./clock.js";
 
 const SAVE_KEY = `${APP.slug}.v1`;
-const KEEP = ["lang", "slots", "layout", "focus", "mirror", "res", "sideOpen", "adjust", "camSettings", "poseMinConf", "detector"]; // remembered
-const LOGGED = new Set(["slot", "pick", "layout", "mirror", "screen", "res", "present", "rec", "adjust", "camSet", "camReset", "pose", "share", "unshare", "hands", "poseConf", "detector"]);
+const KEEP = ["lang", "slots", "layout", "focus", "mirror", "res", "sideOpen", "adjust", "camSettings", "poseMinConf", "detector",
+  "mic", "recViews", "recScreen", "palette"]; // remembered
+const LOGGED = new Set(["slot", "pick", "layout", "mirror", "screen", "res", "present", "rec", "adjust", "camSet", "camReset", "pose",
+  "share", "unshare", "hands", "poseConf", "detector", "mic", "palette", "snap"]);
 
 const initial = {
   lang: "vi",
-  devices: [], // [{id, label}]
+  devices: [], // cameras [{id, label}]
+  mics: [], // microphones [{id, label}]
+  mic: null, // chosen microphone's deviceId (null = no sound recorded)
+  micStatus: { state: "off" }, // {state: "off"|"opening"|"live"|"error", rate, ch, on: [processing Chrome left on], name}
   permError: null,
   slots: Array(MAX_VIEWS).fill(null), // deviceId per view, max 4
   layout: "grid",
@@ -34,7 +42,10 @@ const initial = {
   detector: "yolo", // which model (detectors.js): "yolo" = YOLO11 + MediaPipe hands, "holistic" = MediaPipe Holistic
   handsOn: false, // show 21-point hands; turning it on turns detection on
   handStatus: { state: "off" }, // {state: "off"|"loading"|"ready"|"error", delegate, name}
-  rec: null, // {stamp, at, n} while recording
+  recViews: Array(MAX_VIEWS).fill(true), // which views are recorded (when they have a source)
+  recScreen: false, // also record the whole screen (the grid as seen) as one video
+  palette: "logo", // skeleton colours (palettes.js)
+  rec: null, // {stamp, at, parts: {views, audio, screen}} while recording
   notice: "",
   log: [],
 };
@@ -61,13 +72,16 @@ function load() {
     if (saved.camSettings && typeof saved.camSettings === "object") s.camSettings = saved.camSettings;
     if (DETECTORS.some((d) => d.id === saved.detector)) s.detector = saved.detector;
     if (Number.isFinite(saved.poseMinConf) && saved.poseMinConf >= 0.1 && saved.poseMinConf <= 0.9) s.poseMinConf = saved.poseMinConf;
+    if (typeof saved.mic === "string" && saved.mic) s.mic = saved.mic;
+    if (Array.isArray(saved.recViews) && saved.recViews.length === MAX_VIEWS) s.recViews = saved.recViews.map(Boolean);
+    if (typeof saved.recScreen === "boolean") s.recScreen = saved.recScreen;
+    if (PALETTES.some((p) => p.id === saved.palette)) s.palette = saved.palette;
   } catch { /* nothing saved yet */ }
   return s;
 }
 
 let state = load();
 const subs = new Set();
-const t0 = performance.now();
 
 export const getState = () => state;
 export function subscribe(fn) {
@@ -78,7 +92,22 @@ export function subscribe(fn) {
 function reduce(s, a) {
   switch (a.type) {
     case "devices":
-      return { ...s, devices: a.devices, permError: null };
+      return { ...s, devices: a.devices, mics: a.mics ?? s.mics, permError: null };
+    case "mic":
+      return s.mic === (a.id || null) ? s : { ...s, mic: a.id || null };
+    case "micStatus":
+      return { ...s, micStatus: a.status };
+    case "recView": {
+      const recViews = s.recViews.slice();
+      recViews[a.i] = !recViews[a.i];
+      return { ...s, recViews };
+    }
+    case "recScreen":
+      return s.recScreen === a.on ? s : { ...s, recScreen: a.on };
+    case "palette":
+      return s.palette === a.id ? s : { ...s, palette: a.id };
+    case "snap": // snapshots saved: logged with their file names
+      return { ...s, notice: a.notice ?? s.notice };
     case "permError":
       return { ...s, permError: a.name };
     case "slot": {
@@ -176,6 +205,7 @@ export function viewSnapshot(s) {
     handsOverlay: s.handsOn,
     detector: s.detector,
     poseMinConf: s.poseMinConf,
+    palette: s.palette,
     views: shown.map((i) => ({
       view: i + 1,
       camera: names[s.slots[i]] || s.slots[i],
@@ -193,7 +223,7 @@ export function dispatch(action) {
     const { type, ...detail } = action;
     next.log = [...state.log, {
       t: new Date().toISOString(),
-      ms: Math.round(performance.now() - t0), // same clock as the recordings
+      ms: ms(), // the session clock: same as every recorded file's start_ms and the skeleton file
       type,
       ...detail,
       view: viewSnapshot(next),

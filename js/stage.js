@@ -1,11 +1,15 @@
 // The stage: one tile per view (video + pose canvas + caption), laid out by layouts.js arrange().
 // Built once; update(state) only moves tiles and swaps streams, so playing video is never rebuilt.
+// scene() describes what is on screen right now, for the whole-screen snapshot and recording (composite.js).
 import { t } from "./strings.js";
 import { MAX_VIEWS, activeSlots, effectiveFocus, arrange } from "./layouts.js";
 import { allNames, shownMirrored } from "./names.js";
 import { el } from "./dom.js";
 import * as overlay from "./overlay.js";
 import { APP } from "./brand.js";
+import { palette } from "./palettes.js";
+
+const viewFilter = (a) => (a.bright === 100 && a.contrast === 100 ? "none" : `brightness(${a.bright}%) contrast(${a.contrast}%)`);
 
 export function buildStage(root, { dispatch, getState, getStream }) {
   const stage = el("main", { class: "stage" });
@@ -42,7 +46,7 @@ export function buildStage(root, { dispatch, getState, getStream }) {
       if (place) T.tile.style.gridArea = place;
       const stream = s.slots[i] ? getStream(s.slots[i]) : null;
       if (T.v.srcObject !== stream) T.v.srcObject = stream;
-      T.v.style.filter = `brightness(${s.adjust[i].bright}%) contrast(${s.adjust[i].contrast}%)`;
+      T.v.style.filter = viewFilter(s.adjust[i]);
       T.v.classList.toggle("mirror", shownMirrored(s, i));
       T.canvas.classList.toggle("mirror", shownMirrored(s, i));
       T.tile.classList.toggle("focus", s.layout === "focus" && i === f && act.length > 1);
@@ -56,19 +60,50 @@ export function buildStage(root, { dispatch, getState, getStream }) {
   }
 
   // ---- pose overlay: detections are drawn straight onto the tiles, not stored in state ----
-  const poseTargets = () => (getState().screenOn
+  // Views shown in the layout. While the screen is black detection pauses, except while recording (the skeleton
+  // file keeps going; the drawing stays hidden under the black).
+  const poseTargets = () => (getState().screenOn || getState().rec
     ? tiles.map((T, i) => ({ i, video: T.v, T })).filter((x) => !x.T.tile.hidden && x.T.v.srcObject && x.T.v.videoWidth)
     : []);
 
   function drawPose(i, people, vw, vh, hands = []) {
     const s = getState();
     if (!s.poseOn) return overlay.clear(tiles[i].canvas);
-    overlay.draw(tiles[i].canvas, tiles[i].tile.getBoundingClientRect(), { people, hands, vw, vh, minConf: s.poseMinConf });
+    overlay.draw(tiles[i].canvas, tiles[i].tile.getBoundingClientRect(), { people, hands, vw, vh, minConf: s.poseMinConf, pal: palette(s.palette) });
   }
 
   function clearPose() {
     tiles.forEach((T) => overlay.clear(T.canvas));
   }
 
-  return { update, poseTargets, drawPose, clearPose };
+  // What is on screen now, in CSS pixels of the stage (positions read from the laid-out tiles; mirror and display
+  // adjustment from state, as update() applies them).
+  function scene() {
+    const s = getState();
+    const box = stage.getBoundingClientRect();
+    return {
+      w: box.width,
+      h: box.height,
+      black: !s.screenOn,
+      tiles: tiles.flatMap((T, i) => {
+        if (T.tile.hidden || !s.slots[i]) return [];
+        const r = T.tile.getBoundingClientRect();
+        return [{ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height, video: T.v,
+          pose: s.poseOn ? T.canvas : null, mirror: shownMirrored(s, i), filter: viewFilter(s.adjust[i]) }];
+      }),
+    };
+  }
+
+  // The camera's own picture of view i (full size, never mirrored, no display adjustment) → PNG blob, or null.
+  function frame(i) {
+    const v = tiles[i].v;
+    if (!v.videoWidth) return null;
+    const c = document.createElement("canvas"); // not put in the page
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    c.getContext("2d").drawImage(v, 0, 0);
+    return new Promise((res) => c.toBlob(res, "image/png"));
+  }
+
+  return { update, poseTargets, drawPose, clearPose, scene, frame };
 }

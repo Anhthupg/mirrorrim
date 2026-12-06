@@ -30,7 +30,7 @@ export async function detect(video) {
     .map((lm) => ({ fmt: "mp33", kpts: lm.map((q) => [...back(q), q.visibility ?? 1]) }));
   const hands = [];
   for (const [list, side] of [[r.leftHandLandmarks, "L"], [r.rightHandLandmarks, "R"]]) {
-    if (list?.[0]?.length) hands.push({ side, pts: list[0].map(back) });
+    if (list?.[0]?.length) hands.push({ side, sideFrom: "holistic", score: null, pts: list[0].map(back) });
   }
-  return { people, hands };
+  return { people, hands, handsFresh: true }; // Holistic finds the hands on every frame
 }

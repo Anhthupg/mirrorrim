@@ -63,12 +63,14 @@ export function aroundWrists(video, p, minConf) {
     cropCtx.drawImage(video, c.x0, c.y0, c.size, c.size, 0, 0, HC, HC);
     let best = null;
     let bestD = Infinity;
-    for (const lm of model.detect(cropCtx.canvas).landmarks || []) { // the hand whose wrist is nearest the body's wrist
+    const r = model.detect(cropCtx.canvas);
+    (r.landmarks || []).forEach((lm, k) => { // the hand whose wrist is nearest the body's wrist
       const pts = lm.map((q) => [c.x0 + q.x * c.size, c.y0 + q.y * c.size]);
       const d = Math.hypot(pts[0][0] - c.wrist[0], pts[0][1] - c.wrist[1]);
-      if (d < bestD) { bestD = d; best = pts; }
-    }
-    if (best && bestD < 0.5 * c.size) found.push({ side: c.side, pts: best });
+      if (d < bestD) { bestD = d; best = { pts, score: r.handedness?.[k]?.[0]?.score ?? null }; }
+    });
+    // side = the body's wrist it was found at (sure); score = MediaPipe's confidence that this is a hand
+    if (best && bestD < 0.5 * c.size) found.push({ side: c.side, sideFrom: "body", score: best.score, pts: best.pts });
   }
   return found;
 }
@@ -76,8 +78,13 @@ export function aroundWrists(video, p, minConf) {
 export function wholeFrame(video) {
   const back = square(fullCtx, video);
   const r = model.detect(fullCtx.canvas);
+  // No body to say which hand it is: side is MediaPipe's own handedness label, kept as reported (colour only; its
+  // documentation is not consistent about un-mirrored pictures, so the skeleton file marks it as MediaPipe's).
   return (r.landmarks || []).map((lm, k) => ({
-    side: r.handedness?.[k]?.[0]?.categoryName === "Left" ? "L" : "R", // MediaPipe's guess; colour only
+    side: r.handedness?.[k]?.[0]?.categoryName === "Left" ? "L" : "R",
+    sideFrom: "mediapipe",
+    label: r.handedness?.[k]?.[0]?.categoryName ?? null,
+    score: r.handedness?.[k]?.[0]?.score ?? null,
     pts: lm.map(back),
   }));
 }

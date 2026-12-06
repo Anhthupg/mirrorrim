@@ -1,6 +1,6 @@
-// Camera side effects: listing devices, keeping exactly one open stream per chosen camera, and applying
-// camera settings. Streams are not state (they cannot be serialized); this module owns them and reports
-// status and capabilities back through dispatch.
+// Camera and microphone side effects: listing devices, keeping exactly one open stream per chosen camera (and one
+// for the chosen microphone), and applying camera settings. Streams are not state (they cannot be serialized); this
+// module owns them and reports status and capabilities back through dispatch.
 import { CAM_CONTROLS } from "./controls.js";
 
 const streams = new Map(); // deviceId → {stream, res}
@@ -47,9 +47,59 @@ export async function unlock() {
   s.getTracks().forEach((tr) => tr.stop());
 }
 
-export async function listCameras() {
+// Same for the microphone (Chrome asks separately for cameras and microphones).
+export async function unlockMic() {
+  const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  s.getTracks().forEach((tr) => tr.stop());
+}
+
+// Cameras and microphones. Before permission Chrome lists at most one of each, with no name and no id.
+export async function listDevices() {
   const all = await navigator.mediaDevices.enumerateDevices();
-  return all.filter((d) => d.kind === "videoinput").map((d) => ({ id: d.deviceId, label: d.label }));
+  const pick = (kind) => all.filter((d) => d.kind === kind && d.deviceId).map((d) => ({ id: d.deviceId, label: d.label }));
+  return { cams: pick("videoinput"), mics: pick("audioinput") };
+}
+
+// ---- microphone: one stream for the chosen one ----
+// For music the browser's speech processing is turned OFF: echo cancellation, noise suppression and automatic
+// gain would thin out or pump the instrument's sound. The status says what Chrome actually applied.
+const MIC = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 } };
+let mic = null; // {id, stream}
+let micPending = null;
+let micFailed = null; // id that failed; tried again after a replug or another choice
+let micWanted = null;
+export const getMic = () => mic?.stream || null;
+
+function reconcileMic(state, dispatch) {
+  const want = state.mic && state.mics.some((m) => m.id === state.mic) ? state.mic : null;
+  if (want !== micWanted) { micWanted = want; micFailed = null; } // a new choice gets a fresh try
+  if (micPending && micPending !== want) micPending = null; // an opening no longer wanted is closed when it lands
+  if (mic && mic.id !== want) {
+    mic.stream.getTracks().forEach((tr) => tr.stop());
+    mic = null;
+    dispatch({ type: "micStatus", status: { state: "off" } });
+  }
+  if (!want && !mic && state.micStatus.state !== "off") dispatch({ type: "micStatus", status: { state: "off" } }); // "(no sound)" clears an old error
+  if (!want || mic || micPending === want || micFailed === want) return;
+  micPending = want;
+  dispatch({ type: "micStatus", status: { state: "opening" } });
+  navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: want }, ...MIC }, video: false }).then((stream) => {
+    if (micPending !== want) { stream.getTracks().forEach((tr) => tr.stop()); return; } // the choice changed meanwhile
+    mic = { id: want, stream };
+    const tr = stream.getAudioTracks()[0];
+    const st = tr.getSettings();
+    tr.addEventListener("ended", () => { // unplugged
+      if (mic?.stream !== stream) return;
+      mic = null;
+      dispatch({ type: "micStatus", status: { state: "error", name: "ended" } });
+    });
+    dispatch({ type: "micStatus", status: { state: "live", rate: st.sampleRate, ch: st.channelCount,
+      on: ["echoCancellation", "noiseSuppression", "autoGainControl"].filter((k) => st[k] === true) } });
+  }, (e) => {
+    if (micPending !== want) return;
+    micFailed = want;
+    dispatch({ type: "micStatus", status: { state: "error", name: e.name } });
+  }).finally(() => { if (micPending === want) micPending = null; });
 }
 
 // The controls this camera reports (only those in the CAM_CONTROLS registry), with current values.
@@ -75,8 +125,10 @@ async function applySettings(track, settings) {
   } catch { /* a setting the camera refuses is skipped; caps show what actually stuck */ }
 }
 
-// Bring open streams in line with state: open chosen cameras, close dropped ones, reopen on resolution change.
+// Bring open streams in line with state: open chosen cameras, close dropped ones, reopen on resolution change;
+// same for the microphone.
 export function reconcile(state, dispatch) {
+  reconcileMic(state, dispatch);
   const present = new Set(state.devices.map((d) => d.id));
   const shared = new Set(state.slots.filter((id) => id && state.shares[id]));
   const want = new Set(state.slots.filter((id) => id && present.has(id)));
@@ -100,8 +152,8 @@ export function reconcile(state, dispatch) {
   }
 }
 
-// A replug or a new device list gives failed cameras another chance.
-export const clearFailed = () => failed.clear();
+// A replug or a new device list gives failed cameras (and a failed microphone) another chance.
+export const clearFailed = () => { failed.clear(); micFailed = null; };
 
 // The "Retry" button: close whatever is there and open this camera again.
 export function reopen(id, state, dispatch) {
