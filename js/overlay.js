@@ -1,11 +1,13 @@
 // Draws skeletons (any format in skeletons.js) and hands (21 points) on a view's canvas, matched to how the video
 // is shown (object-fit: contain). Mirroring comes from the canvas's CSS class, same as the video.
-// Colours come from the palette registry (palettes.js): player's left one colour, right another.
+// Colours come from the palette registry (palettes.js): player's left one colour, right another, and the neutral
+// "mid" colour for the middle of the body AND for anything whose side is not known (skeletons.js sideKnown(): no head
+// and shoulder in the picture; a hand found with no such body). Never a side the picture cannot show.
 // Joint angles (angles.js measure()) are drawn on top: an arc at the joint and the number of degrees in a small label.
 // The canvas is mirrored with the video by CSS, so labels are flipped back on mirrored views to stay readable.
 // Visibility: every line and dot gets an outline first (two passes), and thickness grows with the size of the
 // view, so the drawing stays visible on light skin, wood and big screens.
-import { SKELETONS, HAND21 } from "./skeletons.js";
+import { SKELETONS, HAND21, sideKnown } from "./skeletons.js";
 
 const TIPS = new Set([4, 8, 12, 16, 20]); // fingertips: drawn larger
 
@@ -33,18 +35,19 @@ export function draw(canvas, box, { people, hands = [], vw, vh, minConf, pal, an
     // a "person" with only a few sure points (e.g. just a forearm seen from above) is not drawn: stray dots confuse
     if (p.kpts.filter((k) => k[2] >= minConf).length < 4) continue;
     const { lines, left } = SKELETONS[p.fmt];
+    const known = sideKnown(p, minConf); // a lone forearm: the model's "left" / "right" is a guess → neutral colour
     for (const [a, b] of lines) {
       if (p.kpts[a][2] < minConf || p.kpts[b][2] < minConf) continue;
       const la = left.has(a);
       const lb = left.has(b);
-      segs.push([p.kpts[a], p.kpts[b], la && lb ? COLOR.left : !la && !lb && a && b ? COLOR.right : COLOR.mid, 1.5 * u]);
+      segs.push([p.kpts[a], p.kpts[b], !known ? COLOR.mid : la && lb ? COLOR.left : !la && !lb && a && b ? COLOR.right : COLOR.mid, 1.5 * u]);
     }
     p.kpts.forEach((P, k) => {
-      if (P[2] >= minConf) dots.push([P, k === 0 ? COLOR.mid : left.has(k) ? COLOR.left : COLOR.right, 1.6 * u]);
+      if (P[2] >= minConf) dots.push([P, !known || k === 0 ? COLOR.mid : left.has(k) ? COLOR.left : COLOR.right, 1.6 * u]);
     });
   }
   for (const h of hands) {
-    const col = h.side === "L" ? COLOR.left : COLOR.right;
+    const col = h.side === "L" ? COLOR.left : h.side === "R" ? COLOR.right : COLOR.mid; // null = side not known
     for (const [a, b] of HAND21) segs.push([h.pts[a], h.pts[b], col, 1.1 * u]);
     h.pts.forEach((q, k) => dots.push([q, col, (TIPS.has(k) ? 1.6 : 1.1) * u]));
   }

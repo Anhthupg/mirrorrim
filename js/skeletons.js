@@ -30,6 +30,16 @@ export const SKELETONS = {
   ),
 };
 
+// Is the left / right of this person KNOWN? A body's left and right are told from its head and trunk: the model
+// must see the head (nose, an eye or an ear) AND at least one shoulder, surely enough. A forearm or a hand alone has no
+// left or right: the model then still names its points "left_…" / "right_…", but that is a guess (and it flips), so it
+// is drawn as "side unknown" and never as a side. One rule for the drawing, the hands, the angles and the CSV.
+export function sideKnown(p, minConf) {
+  const names = SKELETONS[p.fmt].names;
+  const seen = (re) => names.some((n, i) => re.test(n) && p.kpts[i] && p.kpts[i][2] >= minConf);
+  return seen(/^(nose|left_eye|right_eye|left_ear|right_ear)$/) && seen(/^(left|right)_shoulder$/);
+}
+
 // MediaPipe's 21 hand points.
 export const HAND21_NAMES = ["wrist", "thumb_cmc", "thumb_mcp", "thumb_ip", "thumb_tip", "index_finger_mcp", "index_finger_pip",
   "index_finger_dip", "index_finger_tip", "middle_finger_mcp", "middle_finger_pip", "middle_finger_dip", "middle_finger_tip",

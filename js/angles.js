@@ -7,7 +7,7 @@
 // "mid:a,b" = the midpoint of a and b (or the one of them that is seen).
 // 2D ONLY: the angle AS THIS CAMERA SEES IT (a projection). It is the true joint angle only when the joint moves in a
 // plane facing the camera (an elbow seen from the side); seen at a slant, the number is off.
-import { SKELETONS, HAND21_NAMES } from "./skeletons.js";
+import { SKELETONS, HAND21_NAMES, sideKnown } from "./skeletons.js";
 
 const side = (s) => (s === "L" ? "left" : "right");
 const arm = (j, s, pts) => ({ id: `${j}_${s}`, joint: j, side: s, part: "body", kind: "joint", pts, fig: "body" });
@@ -86,8 +86,11 @@ function degrees(kind, A, B, C) {
   return lu && lv ? (Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (lu * lv)))) * 180) / Math.PI : null;
 }
 
-// The hand whose wrist is nearest this body wrist (within reach), whatever MediaPipe called it.
+// The hand found AT this body wrist (by the wrist search, or Holistic's own hand) whose wrist is nearest it, within
+// reach. A hand found elsewhere in the picture (no body wrist led to it) is never paired: with crossed arms that
+// would join one arm to the other hand.
 function handAt(hands, W, E) {
+  hands = hands.filter((h) => h.sideFrom === "body" || h.sideFrom === "holistic");
   const reach = Math.max(40, E ? 0.6 * Math.hypot(W[0] - E[0], W[1] - E[1]) : 0);
   let best = null;
   let bestD = Infinity;
@@ -98,35 +101,54 @@ function handAt(hands, W, E) {
   return best;
 }
 
-// The chosen angles in one view: [{id, kind, A, B, C, deg, side}] in pixels of the camera's own picture.
+// One angle of one person (or null if a point is not seen surely enough).
+function bodyAngle(a, p, hands, minConf) {
+  if (a.part === "wrist") {
+    const E = bodyPoint(p, a.pts[0], minConf);
+    const W = bodyPoint(p, `${side(a.side)}_wrist`, minConf);
+    const h = W && E ? handAt(hands, W, E) : null;
+    if (!h) return null;
+    const P = [E, h.pts[HAND_IDX.wrist], h.pts[HAND_IDX.middle_finger_mcp]];
+    const deg = degrees(a.kind, ...P);
+    return deg == null ? null : { A: P[0], B: P[1], C: P[2], deg };
+  }
+  const P = a.pts.map((n) => bodyPoint(p, n, minConf));
+  if (P.some((x) => !x)) return null;
+  const deg = degrees(a.kind, ...P, P[1]);
+  return deg == null ? null : { A: P[0], B: P[1], C: P[2] ?? null, deg };
+}
+
+// The chosen angles in one view: [{id, joint, kind, A, B, C, deg, side}] in pixels of the camera's own picture.
+// side = "L" / "R" only when it is KNOWN (skeletons.js sideKnown: head and a shoulder seen; a hand found at such a
+// body); otherwise null. When a person's side is not known, a chosen joint ("right wrist") is measured on whichever arm
+// or leg is seen, as "side unknown", and the model's two guesses at the same spot give one number, not two.
 // people / hands as the detectors give them; ids = chosen angle ids (all of them if omitted).
 export function measure(people, hands, ids = null, minConf = 0.5) {
   const want = ids ? ANGLES.filter((a) => ids.includes(a.id)) : ANGLES;
   const out = [];
   for (const a of want) {
-    if (a.part === "hand") {
-      for (const h of hands) {
-        const [A, B, C] = a.pts.map((n) => h.pts[HAND_IDX[n]]);
-        const deg = degrees(a.kind, A, B, C);
-        if (deg != null) out.push({ id: a.id, kind: a.kind, A, B, C, deg, side: h.side ?? null });
-      }
-      continue;
+    if (a.part !== "hand") continue;
+    for (const h of hands) {
+      const [A, B, C] = a.pts.map((n) => h.pts[HAND_IDX[n]]);
+      const deg = degrees(a.kind, A, B, C);
+      if (deg != null) out.push({ id: a.id, joint: a.joint, kind: a.kind, A, B, C, deg, side: h.side ?? null });
     }
-    for (const p of people) {
-      if (a.part === "wrist") {
-        const E = bodyPoint(p, a.pts[0], minConf);
-        const W = bodyPoint(p, `${side(a.side)}_wrist`, minConf);
-        const h = W && E ? handAt(hands, W, E) : null;
-        if (!h) continue;
-        const [A, B, C] = [E, h.pts[HAND_IDX.wrist], h.pts[HAND_IDX.middle_finger_mcp]];
-        const deg = degrees(a.kind, A, B, C);
-        if (deg != null) out.push({ id: a.id, kind: a.kind, A, B, C, deg, side: a.side });
-        continue;
-      }
-      const P = a.pts.map((n) => bodyPoint(p, n, minConf));
-      if (P.some((x) => !x)) continue;
-      const deg = degrees(a.kind, ...P, P[1]);
-      if (deg != null) out.push({ id: a.id, kind: a.kind, A: P[0], B: P[1], C: P[2] ?? null, deg, side: a.side ?? null });
+  }
+  for (const p of people) {
+    const known = sideKnown(p, minConf);
+    const body = want.filter((a) => a.part !== "hand");
+    // side unknown: a chosen joint on either side means that joint wherever it is seen
+    const todo = known ? body : ANGLES.filter((a) => a.part !== "hand" && body.some((b) => b.joint === a.joint));
+    const unknownHere = [];
+    for (const a of todo) {
+      const g = bodyAngle(a, p, hands, minConf);
+      if (!g) continue;
+      if (known || !a.side) { out.push({ id: a.id, joint: a.joint, kind: a.kind, ...g, side: a.side ?? null }); continue; }
+      const reach = Math.max(12, 0.2 * Math.min(Math.hypot(g.A[0] - g.B[0], g.A[1] - g.B[1]), g.C ? Math.hypot(g.C[0] - g.B[0], g.C[1] - g.B[1]) : Infinity));
+      if (unknownHere.some((u) => u.joint === a.joint && Math.hypot(u.B[0] - g.B[0], u.B[1] - g.B[1]) < reach)) continue; // same joint twice
+      const m = { id: a.id, joint: a.joint, kind: a.kind, ...g, side: null };
+      unknownHere.push(m);
+      out.push(m);
     }
   }
   return out;

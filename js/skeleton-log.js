@@ -49,6 +49,14 @@ export function header(stamp) {
         en: "[] = searched, nobody found; at most 1 person (the largest in the picture)",
       },
       "people[].fmt": { vi: "định dạng điểm, tên điểm ở formats", en: "point format; point names in formats" },
+      "people[].side": {
+        vi: "Tên điểm left_/right_ là cách model gọi. Khi model KHÔNG thấy đầu và ít nhất một vai (ví dụ chỉ thấy cẳng tay), "
+          + "trái/phải đó chỉ là đoán: app vẽ màu trung tính và coi là không biết bên (js/skeletons.js sideKnown). "
+          + "Điểm vẫn ghi nguyên như model trả về.",
+        en: "Point names left_/right_ are the model's naming. When the model does NOT see the head and at least one "
+          + "shoulder (e.g. only a forearm), that left/right is a guess: the app draws it in the neutral colour and treats "
+          + "the side as unknown (js/skeletons.js sideKnown). Points are kept exactly as the model gave them.",
+      },
       "people[].kpts": {
         vi: "[x, y, độ tin cậy] cho mỗi điểm theo thứ tự formats[fmt]; độ tin cậy 0–1 như model báo (YOLO: điểm "
           + "khớp; Holistic: visibility). Giữ cả điểm dưới ngưỡng hiển thị.",
@@ -61,16 +69,19 @@ export function header(stamp) {
         en: "null = hands not searched on this frame (hands off, or YOLO + hands searches every 2nd frame of a view); "
           + "[] = searched, none found",
       },
-      "hands[].side": { vi: "L = trái, R = phải (của người chơi)", en: "L = left, R = right (the player's)" },
+      "hands[].side": {
+        vi: "L = trái, R = phải (của người chơi) CHỈ KHI biết được; null = không biết bên (không đoán)",
+        en: "L = left, R = right (the player's) ONLY WHEN known; null = side not known (never guessed)",
+      },
       "hands[].side_from": {
-        vi: "body = theo cổ tay của thân nơi tìm thấy tay; holistic = tay trái/phải của chính Holistic; mediapipe = "
-          + "nhãn của MediaPipe khi không có thân (tài liệu MediaPipe không nhất quán với hình không lật: đối chiếu video); "
-          + "tracked = cùng bàn tay với lần tìm trước ở góc này nên giữ bên cũ (nhãn MediaPipe tự đổi qua lại). "
-          + "label = nhãn gốc MediaPipe trả về ở khung này.",
-        en: "body = from the body's wrist where the hand was found; holistic = Holistic's own left/right hand; mediapipe "
-          + "= MediaPipe's label when there is no body (its documentation is not consistent about un-mirrored pictures: "
-          + "check against the video); tracked = the same hand as at the last search of this view, so it keeps that side "
-          + "(MediaPipe's label flips). label = the raw label MediaPipe returned on this frame.",
+        vi: "body = tìm thấy ở cổ tay của thân (chỉ biết bên khi thân có thấy đầu và một vai); holistic = tay trái/phải "
+          + "của chính Holistic; mediapipe = không có thân nên không biết bên. label = nhãn trái/phải MediaPipe tự đoán, "
+          + "giữ để đối chiếu, KHÔNG dùng làm bên (nó đổi qua lại giữa các khung). Cùng một bàn tay tìm ra hai lần (cổ "
+          + "tay cách nhau dưới 1/3 bàn tay) chỉ giữ một.",
+        en: "body = found at a body wrist (side known only if that body shows the head and a shoulder); holistic = "
+          + "Holistic's own left/right hand; mediapipe = no body, so the side is not known. label = MediaPipe's own "
+          + "left/right guess, kept for comparison, NEVER used as the side (it flips between frames). The same hand found "
+          + "twice (wrists less than a third of a hand apart) is kept once.",
       },
       "hands[].score": { vi: "độ tin cậy bàn tay 0–1 của MediaPipe (null nếu model không cho)", en: "MediaPipe's hand confidence 0–1 (null if the model gives none)" },
       "hands[].pts": { vi: "[x, y] cho mỗi điểm theo thứ tự hand21", en: "[x, y] per point in the order of hand21" },

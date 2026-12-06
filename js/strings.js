@@ -148,8 +148,8 @@ export const STRINGS = {
   pal_contrast: { en: "Yellow / magenta (high contrast)", vi: "Vàng / hồng sen (tương phản cao)" },
   pal_dark: { en: "Dark blue / red, white outline (light background)", vi: "Xanh đậm / đỏ, viền trắng (nền sáng)" },
   pal_note: {
-    en: "The player's left side one colour, right side the other. If clothes or the background match the skeleton, pick another set. Only the skeleton changes colour, never the picture.",
-    vi: "Bên trái người chơi một màu, bên phải một màu. Áo hay nền trùng màu khung xương thì chọn bộ khác. Chỉ đổi màu khung xương, không đổi màu hình.",
+    en: "The player's left side one colour, right side the other; the third colour (white in the logo set) = the middle of the body, OR side NOT KNOWN: when the camera does not see the head and a shoulder (only a forearm, a hand), nobody can tell a left arm from a right one, so no side colour is shown. If clothes or the background match the skeleton, pick another set. Only the skeleton changes colour, never the picture.",
+    vi: "Bên trái người chơi một màu, bên phải một màu; màu thứ ba (trắng ở bộ logo) = giữa thân, HOẶC KHÔNG BIẾT BÊN: khi camera không thấy đầu và một vai (chỉ thấy cẳng tay, bàn tay) thì không ai biết đó là tay trái hay phải, nên app không tô màu bên. Áo hay nền trùng màu khung xương thì chọn bộ khác. Chỉ đổi màu khung xương, không đổi màu hình.",
   },
 
   ang_head: { en: "Joint angles (degrees)", vi: "Số đo góc khớp (độ)" },
@@ -194,8 +194,8 @@ export const STRINGS = {
   ang_chosen: { en: "Measuring ({n}): {list}", vi: "Đang đo ({n}): {list}" },
   ang_chosen_none: { en: "No joint chosen yet.", vi: "Chưa chọn khớp nào." },
   ang_note: {
-    en: "180° = in a straight line. These are angles AS THIS CAMERA SEES THEM (2D): right when the joint moves in a plane facing the camera (an elbow seen from the side); seen at a slant, the number is off. The wrist needs the elbow and the hand in the picture; finger joints turn the hand model on.",
-    vi: "180° = thẳng hàng. Đây là góc NHÌN THẤY trong hình của camera này (2D): đúng khi khớp cử động trong mặt phẳng đối diện camera (ví dụ khuỷu nhìn từ bên hông); nhìn chéo thì số lệch. Cổ tay cần thấy cả khuỷu và bàn tay; chọn đốt ngón thì bàn tay tự bật.",
+    en: "180° = in a straight line. These are angles AS THIS CAMERA SEES THEM (2D): right when the joint moves in a plane facing the camera (an elbow seen from the side); seen at a slant, the number is off. The wrist needs the elbow and the hand in the picture; finger joints turn the hand model on. With no head and shoulder in the picture the side is not known: a chosen joint is then measured on the arm or leg that is seen, in the neutral colour.",
+    vi: "180° = thẳng hàng. Đây là góc NHÌN THẤY trong hình của camera này (2D): đúng khi khớp cử động trong mặt phẳng đối diện camera (ví dụ khuỷu nhìn từ bên hông); nhìn chéo thì số lệch. Cổ tay cần thấy cả khuỷu và bàn tay; chọn đốt ngón thì bàn tay tự bật. Không thấy đầu và vai thì không biết bên: khớp đã chọn được đo trên tay / chân đang thấy, màu trung tính.",
   },
 
   mic_head: { en: "Microphone (sound)", vi: "Micro (ghi tiếng)" },

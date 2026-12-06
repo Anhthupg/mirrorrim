@@ -88,10 +88,9 @@ export async function detect(video, view, opts) {
   if (!opts.hands || !hands.ready()) return { people, hands: [], handsFresh: false };
   const c = handCache.get(view) || { frame: 0, hands: [] };
   const handsFresh = c.frame % 2 === 0; // hands are searched on every 2nd frame of a view; between, the last ones are drawn
-  if (handsFresh) { // one hand found twice is kept once; without a body, a hand keeps the side it had a moment ago
-    const before = c.hands;
+  if (handsFresh) { // one hand found twice is kept once
     c.hands = hands.dedupe(people.flatMap((p) => hands.aroundWrists(video, p, opts.minConf)));
-    if (!c.hands.length) c.hands = hands.keepSides(hands.dedupe(hands.wholeFrame(video)), before);
+    if (!c.hands.length) c.hands = hands.dedupe(hands.wholeFrame(video));
   }
   c.frame += 1;
   handCache.set(view, c);

@@ -54,6 +54,7 @@ p = person({ left_elbow: [300, 400], left_wrist: [302, 302] });
 check("cổ tay thẳng theo cẳng tay → 180°", near(deg(measure([p], [hand()], ["wrist_L"]), "wrist_L"), 180));
 check("cổ tay khi không có bàn tay → không ra số", measure([p], [], ["wrist_L"]).length === 0);
 check("cổ tay khi bàn tay ở xa cổ tay của thân → không ra số", measure([p], [hand(900)], ["wrist_L"]).length === 0);
+check("cổ tay không ghép bàn tay tìm ở chỗ khác trong hình (tay bắt chéo)", measure([p], [{ ...hand(), sideFrom: "mediapipe", side: null }], ["wrist_L"]).length === 0);
 
 // every point name used by an angle exists
 const known = new Set([...SKELETONS.coco17.names, ...SKELETONS.mp33.names, ...HAND21_NAMES]);
@@ -62,6 +63,20 @@ check("mọi tên điểm trong registry đều có thật", missing.length === 
 const byFmt = Object.fromEntries(ANGLES.filter((x) => x.formats).map((x) => [x.id, x.formats.join("+")]));
 check("mọi số đo thân đo được với ít nhất một model", ANGLES.filter((x) => x.formats).every((x) => x.formats.length > 0));
 check("cổ chân chỉ với Holistic (YOLO không có điểm bàn chân); gối, hông với cả hai", byFmt.ankle_L === "mp33" && byFmt.knee_L === "coco17+mp33" && byFmt.hip_R === "coco17+mp33", `cổ chân: ${byFmt.ankle_L}, gối: ${byFmt.knee_L}`);
+
+// left / right only when the head and a shoulder are seen
+p = person({ nose: [150, 40], left_shoulder: [100, 100], left_elbow: [100, 200], left_wrist: [200, 200] });
+m = measure([p], [], ["elbow_L"]);
+check("thấy đầu và vai → ghi bên trái", m.length === 1 && m[0].side === "L");
+// a lone forearm (no head, no shoulder): the model puts BOTH wrists and BOTH elbows on the same spots
+p = person({ left_elbow: [300, 400], right_elbow: [301, 401], left_wrist: [300, 302], right_wrist: [301, 301] }); // the hand's wrist is at (300, 300)
+m = measure([p], [hand(0)], ["wrist_R"]);
+check("chỉ có cẳng tay, chọn cổ tay phải → một số, không rõ bên (không bịa bên)", m.length === 1 && m[0].side === null, m.map((x) => `${x.id}:${x.side}`).join(" "));
+p = person({ left_shoulder: [100, 100], left_elbow: [100, 200], left_wrist: [200, 200] }); // model called it "left", no head
+m = measure([p], [], ["elbow_R"]);
+check("chọn khuỷu phải, model gọi tay đó là trái, không thấy đầu → vẫn đo, không rõ bên", m.length === 1 && m[0].side === null && near(m[0].deg, 90));
+m = measure([], [{ side: null, pts: hand().pts }], ["f_index_pip"]);
+check("bàn tay không rõ bên → số đo ngón không rõ bên", m.length === 1 && m[0].side === null);
 
 // legs
 p = person({ left_shoulder: [100, 0], left_hip: [100, 100], left_knee: [200, 100], left_ankle: [200, 200] }); // sitting upright, shin down
