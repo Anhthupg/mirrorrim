@@ -142,8 +142,9 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `css/app.css` | Một giao diện tối theo màu logo (xanh = bật / bên trái, cam = bên phải); dùng hết khung, không giới hạn bề rộng |
 | `tools/no_emoji.py` | Hàng rào không emoji, tự thử hai chiều |
 | `tools/remux.sh` | Sửa thời lượng / mục lục file .webm sau buổi (ffmpeg -c copy, không nén lại) |
+| `tools/smoke.mjs` | Test khói trong Chrome headless với camera và micro GIẢ: ghi, chụp, kiểm từng file, console sạch (ĐẠT / TRƯỢT) |
 
-Kiểm: `python3 tools/no_emoji.py`
+Kiểm: `python3 tools/no_emoji.py` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
 
 ## Còn làm tiếp
 
