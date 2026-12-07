@@ -90,7 +90,11 @@ Camera nào mở không được: app thử 3 lần (mở lần lượt từng c
 ### Lưới xếp thế nào khi thêm hoặc rút camera
 
 - Cắm thêm webcam: nó chỉ hiện trong danh sách chọn, **không tự chen vào lưới**. Lưới chỉ đổi khi bạn chọn nó cho một góc.
-- Lưới xếp theo **số góc** (Góc 1 → 4), không theo thứ tự cắm, và **tự chọn số cột cho hình to nhất** theo khung màn hình: ví dụ 2 camera 16:9 trên màn hình rộng thì xếp trên dưới (to hơn để cạnh nhau); 3 hoặc 4 nguồn thường là 2 × 2. "Một hàng" thì xếp tất cả thành một hàng.
+- Lưới xếp theo **số góc** (Góc 1 → 4), không theo thứ tự cắm.
+  - **2 góc nằm theo chiều dài của khung**, như ô xem góc quay của Final Cut: khung ngang (laptop, TV) thì để cạnh nhau, khung dọc (iPad dựng đứng) thì trên dưới. Trên laptop đang mở menu, cạnh nhau làm mỗi hình nhỏ hơn xếp trên dưới một chút; ẩn menu (H) thì rộng ra; trên TV 16:9 hai cách to như nhau.
+  - 3 hoặc 4 góc thì **tự chọn số cột cho hình to nhất** theo khung, thường là 2 × 2.
+  - "Một hàng" thì xếp tất cả thành một hàng.
+  - **"Một góc lớn" (F) = ghim một góc**: góc đó lớn, các góc kia nhỏ bên cạnh (khung ngang: cột bên phải; khung dọc: hàng bên dưới). Bấm một góc nhỏ hay phím 1–4 để đổi góc được ghim; bấm vào góc lớn thì về lưới. App nhớ góc được ghim cả khi tải lại trang.
 - Điền vào một góc số nhỏ hơn thì các góc sau dịch xuống một ô (ví dụ đang dùng Góc 1, 2, 4 thì Góc 4 nằm ô thứ ba; thêm Góc 3 thì Góc 4 dời sang ô thứ tư).
 - Rút một webcam đang dùng: ô của nó **giữ nguyên chỗ** (màn hình đen, ghi "không thấy (đã rút?)"), các góc khác không xê dịch. Cắm lại thì hình tự về.
 
@@ -190,10 +194,11 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `tools/hands_check.mjs` | Kiểm hai chiều phần gộp bàn tay bị tìm ra hai lần, và không có gì bịa bên từ khung trước; chạy bằng Node, không cần trình duyệt |
 | `tools/smoke.mjs` | Test khói trong Chrome headless với camera và micro GIẢ: ghi, chụp, kiểm từng file, console sạch (ĐẠT / TRƯỢT) |
 | `tools/phones_smoke.mjs` | Test điện thoại làm camera: máy tính + tối đa 4 cửa sổ điện thoại (camera giả), đọc lại cả hai mã QR, một điện thoại nối bằng đường đọc mã bằng camera, ghi, ngắt hai chiều, console sạch; `SHOTS=<thư mục>` lưu ảnh màn hình |
+| `tools/layout_check.mjs` | Kiểm hai chiều cách xếp lưới (2 góc theo chiều dài khung, góc ghim + góc nhỏ, 2 × 2, một hàng) |
 | `tools/link_check.mjs` | Kiểm hai chiều mã kết nối (đủ giá trị, dựng lại đúng, mã cắt / khác phiên bản bị từ chối) |
 | `tools/vendor_qrcode.sh` | Lấy lại thư viện vẽ mã QR |
 
-Kiểm: `python3 tools/no_emoji.py` · `node tools/hands_check.mjs` · `node tools/handedness_check.mjs --self-test` · `node tools/angles_check.mjs` · `node tools/link_check.mjs` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` · `node tools/phones_smoke.mjs [số điện thoại 1–4] [địa chỉ]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
+Kiểm: `python3 tools/no_emoji.py` · `node tools/hands_check.mjs` · `node tools/handedness_check.mjs --self-test` · `node tools/angles_check.mjs` · `node tools/link_check.mjs` · `node tools/layout_check.mjs` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` · `node tools/phones_smoke.mjs [số điện thoại 1–4] [địa chỉ]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
 
 ## Còn làm tiếp
 

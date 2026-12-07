@@ -77,6 +77,10 @@ await sleep(7000);
 const click = (sel, text = "") => ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.includes(${JSON.stringify(text)})); if (!b) return false; b.click(); return true; })()`);
 
 check(`${N} góc đang chạy`, (await ev(`[...document.querySelectorAll(".slot .st.live")].length`)) === N);
+if (N === 2) { // two views lie along the stage's long side (wide window → side by side), as in Final Cut Pro
+  const r = await ev(`[...document.querySelectorAll(".tile")].filter((t) => !t.hidden).map((t) => { const b = t.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; })`);
+  check("2 góc nằm cạnh nhau theo chiều dài khung", r.length === 2 && r[0][1] === r[1][1] && r[1][0] > r[0][0], JSON.stringify(r));
+}
 const micOk = await ev(`(() => { const s = document.querySelector(".micsel"); if (!s || s.options.length < 2) return false; s.value = s.options[1].value; s.dispatchEvent(new Event("change")); return true; })()`);
 await sleep(2500);
 check("micro giả mở được, xử lý giọng nói tắt", micOk && /kHz/.test(await ev(`document.querySelector(".side > .st").textContent`)) && !/vẫn bật|kept on/.test(await ev(`document.querySelector(".side > .st").textContent`)));

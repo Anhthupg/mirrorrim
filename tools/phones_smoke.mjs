@@ -186,6 +186,19 @@ if (phones.length >= 3) {
   const said = await until(phones[2], `(() => { const t = document.querySelector(".msg")?.textContent || ""; return /Đã ngắt|Disconnected/.test(t) ? t : null; })()`, 8000);
   check("máy tính bỏ góc → điện thoại báo đã ngắt", !!said, said || "");
 }
+// the error box shows only the app's own errors, not those of scripts a browser puts into the page (Brave on iPhone)
+if (phones.length) {
+  const box = await phones[0].ev(`(() => {
+    const base = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, ""), lines = () => document.querySelectorAll("#boot-error .lines div").length;
+    const fire = (message, filename) => window.dispatchEvent(new ErrorEvent("error", { message, filename, lineno: 1 }));
+    fire("ReferenceError: Can't find variable: __firefox__", location.href); fire("Script error.", "");
+    const foreign = lines();
+    fire("TypeError: test error in the app", base + "js/phone.js");
+    const own = lines() - foreign;
+    document.getElementById("boot-error").hidden = true; document.querySelector("#boot-error .lines").replaceChildren();
+    return { foreign, own }; })()`);
+  check("hộp lỗi: bỏ lỗi của script trình duyệt chèn vào, vẫn báo lỗi của app", box.foreign === 0 && box.own === 1, JSON.stringify(box));
+}
 // a shared screen still works after sources became a registry (if this headless Chrome can share at all)
 const share = await app.send("Runtime.evaluate", { userGesture: true, awaitPromise: true, returnByValue: true,
   expression: `(async () => { const b = document.querySelectorAll(".slot button.share")[1]; b.click(); await new Promise((r) => setTimeout(r, 2500));

@@ -23,7 +23,7 @@ export function effectiveFocus(state) {
 }
 
 // Grid columns that make each picture as LARGE as possible in a W × H stage (pictures of the given aspect).
-// E.g. two 16:9 cameras on a wide screen are stacked when that makes them bigger than side by side.
+// Used for three and four views (two views follow the stage's long side instead: see arrange()).
 export function bestCols(n, W, H, aspect = 16 / 9) {
   let best = 1;
   let bestH = 0;
@@ -44,13 +44,21 @@ export function arrange(layout, act, focus, fit = null) {
     place[focus] = "1 / 1 / 2 / 2";
     return { cols: "1fr", rows: "1fr", place };
   }
-  if (layout === "focus") {
+  if (layout === "focus") { // one view large ("pinned"), the others small beside it: a column on a wide stage, a row under it on a tall one
     const others = act.filter((s) => s !== focus);
+    if (fit && fit.H > fit.W) {
+      place[focus] = `1 / 1 / 2 / ${others.length + 1}`;
+      others.forEach((s, i) => { place[s] = `2 / ${i + 1} / 3 / ${i + 2}`; });
+      return { cols: `repeat(${others.length}, 1fr)`, rows: "3fr 1fr", place };
+    }
     place[focus] = `1 / 1 / ${others.length + 1} / 2`;
     others.forEach((s, i) => { place[s] = `${i + 1} / 2 / ${i + 2} / 3`; });
     return { cols: "3fr 1fr", rows: `repeat(${others.length}, 1fr)`, place };
   }
-  const cols = layout === "row" ? n : fit ? bestCols(n, fit.W, fit.H, fit.aspect) : n <= 2 ? n : 2;
+  // Two views lie along the stage's LONG side, as in Final Cut Pro's angle viewer: side by side on a wide stage, one
+  // above the other on a tall one (an iPad upright). The user's choice (6/12/2026), even where stacking would make
+  // each picture a little larger (laptop with the menu open): two angles are compared left and right.
+  const cols = layout === "row" ? n : n === 2 ? (fit && fit.H > fit.W ? 1 : 2) : fit ? bestCols(n, fit.W, fit.H, fit.aspect) : 2;
   const rows = Math.ceil(n / cols);
   act.forEach((s, i) => {
     const r = Math.floor(i / cols) + 1;
