@@ -111,5 +111,8 @@ export function buildStage(root, { dispatch, getState, getStream }) {
   // The views' video elements on screen (for reading a phone's QR code from any of them).
   const videos = () => tiles.filter((T) => !T.tile.hidden && T.v.srcObject && T.v.videoWidth).map((T) => T.v);
 
-  return { update, poseTargets, drawPose, clearPose, scene, frame, videos };
+  // The stage's shape (width / height), for the menu's pictures of layouts and of the whole screen.
+  const aspect = () => { const b = stage.getBoundingClientRect(); return b.width && b.height ? b.width / b.height : 16 / 10; };
+
+  return { update, poseTargets, drawPose, clearPose, scene, frame, videos, aspect };
 }

@@ -2,8 +2,11 @@
 // VIEW_FILTERS, CAM_CONTROLS, MAX_VIEWS); update(state) only changes text, values and classes, so an open
 // dropdown or a dragged slider is never rebuilt under the user. The one rebuilt part is a view's camera-settings
 // block, and only when that camera's capabilities change. (Also from PALETTES, SHARE_GUIDE and the microphone list.)
+// Visual first (6/12/2026, «cái menu nó chữ quá»): every section has a symbol (SECTIONS); long explanations sit behind
+// an ⓘ button and open in place (all of the text stays reachable, none is cut); layouts are pictures (minis.js);
+// photos and video are one table with pictures (capture-box.js).
 import { t, SHARE_GUIDE } from "./strings.js";
-import { MAX_VIEWS, LAYOUTS, RESOLUTIONS, activeSlots } from "./layouts.js";
+import { MAX_VIEWS, LAYOUTS, RESOLUTIONS, activeSlots, effectiveFocus } from "./layouts.js";
 import { VIEW_FILTERS, CAM_CONTROLS, defaultAdjust } from "./controls.js";
 import { allNames, micNames, isShare } from "./names.js";
 import { el, slider, clock } from "./dom.js";
@@ -12,7 +15,12 @@ import { PALETTES } from "./palettes.js";
 import { meter } from "./meter.js";
 import { buildJointPicker } from "./joint-picker.js";
 import { buildPhonePair } from "./phone-pair.js";
+import { buildCaptureBox } from "./capture-box.js";
+import { layoutMini } from "./minis.js";
 import { APP } from "./brand.js";
+
+// Sections of the menu, in order: symbol + title key (plain Unicode symbols, no emoji).
+const SECTIONS = { src: "▣", layout: "▦", capture: "●", mic: "♪", pose: "⌖", angles: "∠" };
 
 const SHARE_PICK = "pick:share"; // list entry that asks Chrome for a screen/window instead of naming a camera
 const PHONE_PICK = "pick:phone"; // list entry that starts connecting a phone to this view (phone-link.js)
@@ -82,6 +90,34 @@ export function buildPanel(root, api) {
   const { dispatch, getState } = api;
   const T = {}; // element → string key, filled each update (simple texts)
   const txt = (key, tag = "span", attrs = {}) => { const e = el(tag, attrs); T[key] = [...(T[key] || []), e]; return e; };
+  // An ⓘ button and the note it opens in place (the notes' words come from STRINGS; extra elements may be added).
+  const note = (keys, ...extra) => {
+    const box = el("div", { class: "secnote" }, ...keys.map((k) => txt(k, "p", { class: "muted small" })), ...extra);
+    box.hidden = true;
+    const btn = el("button", { class: "ibtn", "aria-expanded": "false", onclick: () => {
+      box.hidden = !box.hidden;
+      btn.classList.toggle("on", !box.hidden);
+      btn.setAttribute("aria-expanded", String(!box.hidden));
+    } }, "ⓘ");
+    return { btn, box };
+  };
+  // A section: its title (symbol + words; a click folds it away or opens it, remembered in state.secClosed), its ⓘ
+  // note if it has one, and its body.
+  const groups = [];
+  const section = (id, notes, ...body) => {
+    const n = notes.length ? note(notes) : null;
+    const title = el("button", { class: "sectitle", "aria-expanded": "true", onclick: () => dispatch({ type: "secToggle", id }) },
+      el("span", { class: "secico" }, SECTIONS[id]), txt(`sec_${id}`), el("span", { class: "caret" }));
+    const bodyEl = el("div", { class: "secbody" }, ...(n ? [n.box] : []), ...body);
+    const sec = el("section", { class: "sec" }, el("div", { class: "sechead" }, el("h2", {}, title), ...(n ? [n.btn] : [])), bodyEl);
+    groups.push({ id, sec, bodyEl, title, btn: n?.btn });
+    return sec;
+  };
+  // A small label inside a section, with its own ⓘ note.
+  const label = (key, notes = [], ...extra) => {
+    const n = note(notes, ...extra);
+    return [el("div", { class: "sublabel" }, txt(key, "span", { class: "small muted" }), n.btn), n.box];
+  };
 
   const railBtn = el("button", { class: "railbtn", onclick: () => dispatch({ type: "side", open: true }) }, "☰");
   const langBtn = el("button", { class: "lang", onclick: () => dispatch({ type: "lang", lang: getState().lang === "vi" ? "en" : "vi" }) });
@@ -114,15 +150,16 @@ export function buildPanel(root, api) {
       VIEW_FILTERS.forEach((f) => dispatch({ type: "adjust", i, id: f.id, value: d[f.id] }));
     } });
     const camBox = el("div", { class: "camctl" });
-    const mirLabel = el("label", { class: "mir" }, mir, txt("mirror"));
+    const mirLabel = el("label", { class: "mir" }, mir, el("span", { class: "ico" }, "⇋"), txt("mirror"));
     const mirNote = txt("share_note", "span", { class: "muted small" });
     const pairHolder = el("div"); // the "connect a phone" box sits here while this view is being connected
+    const adj = el("details", { class: "adj" }, el("summary", {}, el("span", { class: "ico" }, "◐"), txt("adjust")), ...filters.map((x) => x.row),
+      el("div", { class: "rowr" }, reset), txt("f_note", "p", { class: "muted small" }), txt("cam_head", "h3"), camBox);
+    // an empty view shows only its list (and the share button, for when Chrome wants a click of its own)
     const card = el("div", { class: "slot" },
       el("div", { class: "slothead" }, name, el("span", { class: "stwrap" }, st, retry)), sel, pairHolder,
-      el("div", { class: "slotbtns" }, mirLabel, mirNote), share,
-      el("details", { class: "adj" }, txt("adjust", "summary"), ...filters.map((x) => x.row),
-        el("div", { class: "rowr" }, reset), txt("f_note", "p", { class: "muted small" }), txt("cam_head", "h3"), camBox));
-    return { card, name, st, retry, sel, pairHolder, mir, mirLabel, mirNote, share, filters, reset, camBox, camKey: "", cams: [] };
+      el("div", { class: "slotbtns" }, mirLabel, share), mirNote, adj);
+    return { card, name, st, retry, sel, pairHolder, mir, mirLabel, mirNote, share, adj, filters, reset, camBox, camKey: "", cams: [] };
   });
 
   // camera-settings block of one view: rebuilt only when that camera's capabilities change
@@ -146,7 +183,11 @@ export function buildPanel(root, api) {
       el("button", { class: "mini", onclick: () => dispatch({ type: "camReset", id }) }, t("cam_reset", L))));
   }
 
-  const layoutBtns = LAYOUTS.map((Ly) => el("button", { onclick: () => dispatch({ type: "layout", id: Ly.id }) }));
+  const layoutBtns = LAYOUTS.map((Ly) => { // a picture of the layout with the views in use, then its name and key
+    const pic = el("span", { class: "laypic" });
+    const name = el("span", { class: "layname" });
+    return { pic, name, key: "", btn: el("button", { class: "laybtn", onclick: () => dispatch({ type: "layout", id: Ly.id }) }, pic, name) };
+  });
   const resSel = el("select", { onchange: (e) => dispatch({ type: "res", res: e.target.value }) },
     ...RESOLUTIONS.map((r) => el("option", { value: r }, r.replace("x", " × "))));
   const screenBtn = el("button", { class: "big", onclick: () => dispatch({ type: "screen", on: !getState().screenOn }) });
@@ -174,45 +215,32 @@ export function buildPanel(root, api) {
   // ---- microphone ----
   const micAllow = el("button", { onclick: api.onAllowMic });
   const micSel = el("select", { class: "micsel", onchange: (e) => dispatch({ type: "mic", id: e.target.value || null }) });
-  const micSt = el("span", { class: "st" });
+  const micSt = el("span", { class: "st micst" });
   const micMeter = meter(api.getMic);
 
-  // ---- recording: what to record, then record; snapshots ----
-  const recChecks = Array.from({ length: MAX_VIEWS }, (_, i) => {
-    const box = el("input", { type: "checkbox", onchange: () => dispatch({ type: "recView", i }) });
-    const name = el("span");
-    return { box, name, row: el("label", { class: "chk" }, box, name) };
-  });
-  const recScreenBox = el("input", { type: "checkbox", onchange: (e) => dispatch({ type: "recScreen", on: e.target.checked }) });
-  const recAudio = el("p", { class: "muted small" });
-  const recBtn = el("button", { class: "rec", onclick: api.onRecord });
-  const recInfo = el("p", { class: "muted" });
+  // ---- photos and video (capture-box.js), the folder, the log ----
+  const capture = buildCaptureBox({ dispatch, getState, onSnapViews: api.onSnapViews, onSnapScreen: api.onSnapScreen, onRecord: api.onRecord,
+    stageAspect: api.stageAspect, canRecord: api.canRecord, canSave: api.canSave, recWhat, clock });
   const folderInfo = el("p", { class: "muted small" });
-  const snapViewsBtn = el("button", { onclick: api.onSnapViews });
-  const snapScreenBtn = el("button", { onclick: api.onSnapScreen });
   const logBtn = el("button", { onclick: api.onExportLog });
   const sourceLink = el("a", { class: "small", href: APP.source, target: "_blank", rel: "noopener" });
 
   root.append(el("aside", { class: "side" },
     el("header", { class: "brand" }, el("img", { class: "logo", src: "logo.svg", alt: APP.name }), txt("tagline", "p", { class: "tagline" })),
     el("div", { class: "topbar" }, hideBtn, langBtn),
-    allowBtn, found, el("div", { class: "slots" }, ...views.map((v) => v.card)),
-    txt("mic_head", "h2"), micAllow, micSel, micSt, micMeter.row, txt("mic_note", "p", { class: "muted small" }),
-    txt("layout", "h2"), el("div", { class: "seg" }, ...layoutBtns),
-    txt("resolution", "h2"), resSel, screenBtn,
-    el("div", { class: "row2" }, presentBtn, fullBtn),
-    txt("pose_head", "h2"), el("div", { class: "row2" }, poseBtn, handsBtn),
-    el("span", { class: "small muted" }, txt("det_head")), el("div", { class: "seg" }, ...detBtns), detNote,
-    el("span", { class: "small muted" }, txt("pal_head")), el("div", { class: "seg pals" }, ...palBtns.map((x) => x.btn)),
-    txt("pal_note", "p", { class: "muted small" }),
-    conf.row, txt("conf_note", "p", { class: "muted small" }), poseInfo, handInfo, txt("pose_note", "p", { class: "muted small" }),
-    txt("ang_head", "h2"), picker.el,
-    txt("rec_head", "h2"), el("span", { class: "small muted" }, txt("rec_what")),
-    el("div", { class: "chks" }, ...recChecks.map((x) => x.row), el("label", { class: "chk" }, recScreenBox, txt("rec_screen"))),
-    recAudio, txt("rec_clean", "p", { class: "muted small" }), recBtn, recInfo, folderInfo,
-    el("div", { class: "row2" }, snapViewsBtn, snapScreenBtn), logBtn,
+    section("src", [], allowBtn, found, el("div", { class: "slots" }, ...views.map((v) => v.card)),
+      el("label", { class: "ctl inline" }, txt("resolution"), resSel)),
+    section("layout", ["hint_click"], el("div", { class: "lays" }, ...layoutBtns.map((x) => x.btn)), screenBtn,
+      el("div", { class: "row2" }, presentBtn, fullBtn)),
+    section("capture", ["rec_clean", "pose_note", "folder_hint"], capture.el, folderInfo, logBtn),
+    section("mic", ["mic_note"], micAllow, micSel, micSt, micMeter.row),
+    section("pose", [], el("div", { class: "row2" }, poseBtn, handsBtn),
+      ...label("det_head", [], detNote), el("div", { class: "seg" }, ...detBtns),
+      ...label("pal_head", ["pal_note"]), el("div", { class: "seg pals" }, ...palBtns.map((x) => x.btn)),
+      ...label("conf", ["conf_note"]), conf.row, poseInfo, handInfo),
+    section("angles", [], picker.el),
     el("details", { class: "guide" }, txt("zg_head", "summary"), el("ol", {}, ...SHARE_GUIDE.map((k) => txt(k, "li")))),
-    txt("hint_click", "p", { class: "muted small" }), txt("keys", "p", { class: "muted small" }),
+    el("details", { class: "guide" }, txt("keys_head", "summary"), txt("keys", "p", { class: "muted small" })),
     el("footer", { class: "foot" }, txt("privacy", "p", { class: "muted small" }), sourceLink)),
   railBtn); // railBtn floats over the stage while the menu is hidden
 
@@ -255,9 +283,10 @@ export function buildPanel(root, api) {
       v.retry.textContent = t("retry", L);
       if (v.sel.value !== (plugged ? id : "")) v.sel.value = plugged ? id : "";
       v.mir.checked = s.mirror[i];
-      v.mirLabel.hidden = isShare(id);
+      v.mirLabel.hidden = isShare(id) || !plugged;
       v.mirNote.hidden = !isShare(id);
-      v.share.textContent = t(isShare(id) ? "share_stop" : "share", L);
+      v.adj.hidden = !plugged;
+      v.share.textContent = t(isShare(id) ? "share_stop_short" : "share_short", L);
       v.share.title = isShare(id) ? "" : t("share_how", L);
       v.filters.forEach((x) => { x.label.textContent = t(x.f.key, L); x.set(s.adjust[i][x.f.id]); });
       v.reset.textContent = t("f_reset", L);
@@ -270,9 +299,15 @@ export function buildPanel(root, api) {
       });
     });
 
+    const act = activeSlots(s);
+    const shown = act.length >= 2 ? act : [0, 1, 2]; // fewer than two views: show the layout's shape with three
+    const aspect = Math.round(api.stageAspect() * 10) / 10;
     LAYOUTS.forEach((Ly, k) => {
-      layoutBtns[k].textContent = `${t(Ly.key, L)} (${Ly.hotkey.toUpperCase()})`;
-      layoutBtns[k].classList.toggle("on", s.layout === Ly.id);
+      const B = layoutBtns[k];
+      const key = [shown.join(","), effectiveFocus(s), aspect].join("|");
+      if (key !== B.key) { B.key = key; B.pic.replaceChildren(layoutMini(Ly.id, shown, act.includes(effectiveFocus(s)) ? effectiveFocus(s) : shown[0], aspect)); }
+      B.name.textContent = `${t(Ly.key, L)} · ${Ly.hotkey.toUpperCase()}`;
+      B.btn.classList.toggle("on", s.layout === Ly.id);
     });
     resSel.value = s.res;
     screenBtn.textContent = t(s.screenOn ? "screen_on" : "screen_off", L);
@@ -292,7 +327,7 @@ export function buildPanel(root, api) {
     handsBtn.textContent = t(handsLoading ? "hands_loading_btn" : s.handsOn ? "hands_off" : "hands_on", L);
     handsBtn.disabled = handsLoading;
     handsBtn.classList.toggle("on", s.handsOn);
-    conf.label.textContent = t("conf", L);
+    conf.label.hidden = true; // its words are the label above the slider (with the ⓘ)
     conf.set(s.poseMinConf);
     poseInfo.textContent = poseText(s, L);
     handInfo.textContent = handText(s, L);
@@ -318,29 +353,18 @@ export function buildPanel(root, api) {
     micSel.disabled = !!s.rec; // a new microphone mid-recording would end the sound file
     const [mt, mc] = s.mic && !micPicked && hasMics ? [t("mic_missing", L), "error"] : micText(s, L);
     micSt.textContent = mt;
-    micSt.className = "st " + mc;
+    micSt.className = "st micst " + mc;
     micMeter.run(s.micStatus.state === "live");
 
-    // what to record
-    recChecks.forEach((x, i) => {
-      x.row.hidden = !s.slots[i];
-      x.box.checked = s.recViews[i];
-      x.box.disabled = !!s.rec;
-      x.name.textContent = t("rec_view", L, { n: i + 1, name: names[s.slots[i]] || "" });
+    capture.update(s);
+    groups.forEach((g) => { // folded sections
+      const closed = s.secClosed.includes(g.id);
+      g.bodyEl.hidden = closed;
+      g.sec.classList.toggle("closed", closed);
+      g.title.setAttribute("aria-expanded", String(!closed));
+      if (g.btn) g.btn.hidden = closed;
     });
-    recScreenBox.checked = s.recScreen;
-    recScreenBox.disabled = !!s.rec;
-    recAudio.textContent = s.micStatus.state === "live" ? t("rec_audio_yes", L, { name: mics[s.mic] || "" }) : t("rec_audio_no", L);
-    recBtn.textContent = t(s.rec ? "stop" : "record", L);
-    recBtn.classList.toggle("on", !!s.rec);
-    recBtn.disabled = !api.canRecord;
-    recInfo.textContent = !api.canRecord ? t("no_fs", L) : s.rec ? t("recording", L, { what: recWhat(s, L), time: clock(Date.now() - s.rec.at) }) : s.notice;
-    folderInfo.textContent = s.folderName ? t("folder_now", L, { name: s.folderName }) : t("folder_hint", L);
-    const anyView = activeSlots(s).length > 0;
-    snapViewsBtn.textContent = t("snap_views", L);
-    snapScreenBtn.textContent = t("snap_screen", L);
-    snapViewsBtn.disabled = !api.canSave || !anyView;
-    snapScreenBtn.disabled = !api.canSave || !anyView;
+    folderInfo.textContent = s.folderName ? t("folder_now", L, { name: s.folderName }) : t("folder_none", L);
     logBtn.textContent = t("export_log", L, { n: s.log.length });
     sourceLink.textContent = t("source", L, { license: APP.license, url: APP.source.replace("https://", "") });
   }

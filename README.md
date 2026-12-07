@@ -40,9 +40,9 @@ Cần Chrome. Trang phải chạy qua `localhost`, không mở thẳng file: Chr
 2. Ở mỗi **Góc 1–4**, chọn một camera.
    - Webcam cùng loại thường trùng tên; app tự đánh số **#1, #2…** và chọn theo mã riêng của từng thiết bị, không theo tên.
    - Mỗi camera chỉ được nằm ở một góc.
-   - **Chia sẻ màn hình / cửa sổ:** trong danh sách chọn camera của mỗi góc có dòng cuối "⧉ Chia sẻ màn hình / cửa sổ…"; dưới danh sách cũng có nút "⧉ Chia sẻ màn hình / cửa sổ vào góc này" (dùng nút này nếu Chrome đòi một cú bấm). Chrome hỏi chia sẻ gì (cả màn hình, một cửa sổ, một tab), rồi nguồn đó chiếm góc ấy như một camera, tên "⧉ Màn hình 1", "⧉ Cửa sổ 2"…: ghi hình, chỉnh hiển thị và YOLO đều dùng được. Màn hình chia sẻ không bao giờ lật gương (chữ phải đọc được), dù góc đó đang đặt "lật gương".
+   - **Chia sẻ màn hình / cửa sổ:** trong danh sách chọn camera của mỗi góc có dòng cuối "⧉ Chia sẻ màn hình / cửa sổ…"; dưới danh sách cũng có nút "⧉ Chia sẻ màn hình" (dùng nút này nếu Chrome đòi một cú bấm). Chrome hỏi chia sẻ gì (cả màn hình, một cửa sổ, một tab), rồi nguồn đó chiếm góc ấy như một camera, tên "⧉ Màn hình 1", "⧉ Cửa sổ 2"…: ghi hình, chỉnh hiển thị và YOLO đều dùng được. Màn hình chia sẻ không bao giờ lật gương (chữ phải đọc được), dù góc đó đang đặt "lật gương".
      - Bảng chọn của Chrome mở sẵn ở mục "Window" (chia sẻ tab thì Chrome gắn thanh báo lên MỌI tab); không liệt kê chính MirrorriM; không có nút "Share this tab instead"; chọn xong vẫn ở lại MirrorriM (không nhảy sang cửa sổ vừa chia sẻ).
-     - Dừng: nút "✕ Dừng chia sẻ ở góc này" trong thẻ của góc đó, hoặc chọn lại camera / "(không dùng)" cho góc đó: góc nào không còn hiện nó nữa thì chia sẻ tự dừng và thanh của Chrome biến mất. Bấm "Stop sharing" của Chrome cũng được, góc tự trống. Thanh "Sharing …" là của Chrome, trang web không ẩn được.
+     - Dừng: nút "✕ Dừng chia sẻ" trong thẻ của góc đó, hoặc chọn lại camera / "(không dùng)" cho góc đó: góc nào không còn hiện nó nữa thì chia sẻ tự dừng và thanh của Chrome biến mất. Bấm "Stop sharing" của Chrome cũng được, góc tự trống. Thanh "Sharing …" là của Chrome, trang web không ẩn được.
    - **Chỉnh hình** (mở dưới mỗi góc):
      - *Sáng / tương phản (hiển thị)*: chỉ đổi hình trên màn hình, không đổi bản ghi và YOLO.
      - *Trên camera*: những gì webcam cho trình duyệt chỉnh (phơi sáng, độ sáng, cân bằng trắng, lấy nét, thu phóng…). Chỉ hiện các mục webcam đó báo là có. Những chỉnh này đổi cả bản ghi và YOLO, và được nhớ theo từng camera để lần sau tự áp lại. "Về tự động" trả lại chế độ tự động. Muốn hiệu chỉnh 3D thì khoá phơi sáng và lấy nét ("chỉnh tay (khoá)").
@@ -53,13 +53,21 @@ Cần Chrome. Trang phải chạy qua `localhost`, không mở thẳng file: Chr
 6. **Micro (ghi tiếng):** bấm **Cho phép dùng micro** (Chrome hỏi riêng cho micro), rồi chọn micro trong danh sách; app nhớ lựa chọn.
    - Khử vọng, khử ồn, tự chỉnh âm lượng của trình duyệt đều **tắt**, vì chúng làm mỏng hay làm "thở" tiếng đàn. Dòng trạng thái ghi rõ Chrome thật sự đã áp gì (ví dụ "48 kHz · 2 kênh · … tắt").
    - Thanh mức tiếng: đỏ là quá to (vỡ tiếng), hạ mức thu xuống. Tiếng không phát ra loa (tránh hú).
-7. **Ghi lại** (lần đầu sẽ hỏi chọn thư mục; ảnh chụp và bản ghi cùng vào thư mục đó):
-   - **Thư mục:** chọn thư mục nào cũng được, **trừ nguyên** thư mục nhà (mang tên bạn), Desktop, Documents, Downloads, Library và thư mục hệ thống: Chrome báo "contains system files". Thư mục con bên trong thì được, ví dụ `Desktop/MirrorriM` (bấm "New Folder" để tạo). Đây là luật của Chrome để trang web không ghi được vào cả Desktop hay cả thư mục nhà (danh sách trong mã Chromium, `chrome_file_system_access_permission_context.cc`); app không đổi được. Hộp chọn mở sẵn ở **Phim (Movies)** (được phép). Tên thư mục hiện dưới nút Ghi; đóng hộp chọn mà chưa chọn thì app báo bằng lời là chưa ghi gì.
-   - **Ghi những gì:** đánh dấu từng góc (mặc định: mọi góc đang có nguồn) và, nếu muốn, **Cả màn hình** (lưới như đang thấy, thành một video, kèm tiếng). Tiếng được ghi nếu đã chọn micro.
+7. **● Chụp và quay** là một bảng có hình (lần đầu sẽ hỏi chọn thư mục; ảnh chụp và bản ghi cùng vào thư mục đó):
+
+   |  | **Từng góc** (hình các góc riêng nhau) | **Cả màn hình** (hình lưới như đang thấy, có người que khi bật nhận diện) |
+   |---|---|---|
+   | ◉ Chụp | mỗi góc một PNG, hình gốc camera | một PNG của lưới như đang thấy, có khung xương |
+   | ● Quay | bấm ✓1 ✓2… chọn góc nào được quay: mỗi góc một video sạch | ✓ cả màn hình: một video như đang thấy, có khung xương, kèm tiếng |
+   | ♪ Tiếng | micro đang chọn, hoặc "không" | |
+
+   Rồi bấm **● Bắt đầu quay**. (Trước 6/12/2026 phần này là các ô đánh dấu lẫn trong chữ; người dùng không thấy là quay được cả màn hình có khung xương.)
+   - **Thư mục:** chọn thư mục nào cũng được, **trừ nguyên** thư mục nhà (mang tên bạn), Desktop, Documents, Downloads, Library và thư mục hệ thống: Chrome báo "contains system files". Thư mục con bên trong thì được, ví dụ `Desktop/MirrorriM` (bấm "New Folder" để tạo). Đây là luật của Chrome để trang web không ghi được vào cả Desktop hay cả thư mục nhà (danh sách trong mã Chromium, `chrome_file_system_access_permission_context.cc`); app không đổi được. Hộp chọn mở sẵn ở **Phim (Movies)** (được phép). Tên thư mục hiện dưới bảng chụp và quay; đóng hộp chọn mà chưa chọn thì app báo bằng lời là chưa ghi gì.
+   - **Quay gì:** mặc định mọi góc đang có nguồn; cả màn hình thì bật nút "✓ cả màn hình". Tiếng được ghi nếu đã chọn micro.
    - Mọi phần bắt đầu cùng một lúc, ghi thẳng xuống đĩa từng giây (Chrome để tên tạm `….crswap` đến khi dừng). Khi dừng, app lưu thêm nhật ký `_log.json`.
    - **Video từng góc là hình gốc của camera, SẠCH**: không khung xương, không chỉnh hiển thị, không lật gương. Video cả màn hình thì đúng như đang thấy (lật gương, chỉnh hiển thị, khung xương nếu đang bật), không có chú thích tên.
    - Đo ngày 6/12 (M2, Chrome headless, hình nặng như camera thật, YOLO + bàn tay): không ghi 30 khung/giây · ghi 4 góc + tiếng 28 · thêm cả màn hình 27. Quay cả màn hình tốn khoảng 1 khung/giây của YOLO. Số khung/giây thật luôn hiện dưới nút nhận diện.
-   - **Chụp ảnh:** *Chụp từng góc* = mỗi góc một PNG là hình gốc camera (đủ độ phân giải, không lật); *Chụp cả màn hình* = một PNG của lưới như đang thấy, có khung xương nếu đang bật. Mỗi lần chụp được ghi vào nhật ký.
+   - **Chụp ảnh:** cột *Từng góc* = mỗi góc một PNG là hình gốc camera (đủ độ phân giải, không lật); cột *Cả màn hình* = một PNG của lưới như đang thấy, có khung xương nếu đang bật. Mỗi lần chụp được ghi vào nhật ký.
 8. **Nhận diện tư thế** (phím Y): vẽ khung xương lên các góc đang hiện, chạy ngay trong Chrome. Các góc chia nhau lượt chạy; tốc độ hiện dưới nút. **Chọn model** (phím D):
    - **YOLO11 + bàn tay** (mặc định): YOLO11 thân 17 điểm (WebGPU; không có thì WASM) + bàn tay MediaPipe 21 điểm tìm riêng. Thấy được bàn tay cả khi camera chỉ quay tay (nhìn từ trên xuống).
    - **MediaPipe Holistic**: một model cho thân 33 điểm (có ngón cái, trỏ, út, gót, mũi chân) + hai bàn tay 21 điểm + mặt, một người. Model tìm người qua cái đầu trước, rồi tìm tay ở cổ tay của thân: khung hình phải có đầu và thân; chậm hơn YOLO. (YOLO11 + bàn tay thì khác: model tay MediaPipe Hand có bộ dò lòng bàn tay riêng, khung chỉ có tay cũng tìm được.)
@@ -143,6 +151,8 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 
 **Thời lượng file .webm / .webm duration.** Chrome ghi .webm không có thời lượng và mục lục (ffprobe: `duration=N/A`): phát được, nhưng vài phần mềm tua chậm hoặc không biết file dài bao lâu. Sửa sau buổi, không nén lại: `tools/remux.sh <thư mục>` (cần ffmpeg) → file `…_remux.webm` bên cạnh. Gói tiếng Opus đầu tiên (~0,06 s) ffmpeg báo "Error parsing Opus packet header": do Chrome, phần còn lại nguyên vẹn. / *Chrome writes .webm without duration or index; `tools/remux.sh <folder>` re-packs them without re-encoding.*
 
+**Menu trực quan (6/12/2026).** Mỗi mục có một ký hiệu (▣ nguồn hình, ▦ bố cục, ● chụp và quay, ♪ micro, ⌖ nhận diện, ∠ số đo góc); bấm tên mục để gập / mở (app nhớ). Giải thích dài nằm sau nút **ⓘ**, bấm là mở ngay tại chỗ (không mất chữ nào). Nút bố cục là hình thu nhỏ vẽ bằng chính hàm xếp lưới của sân khấu, với các góc đang dùng. Góc chưa có nguồn chỉ hiện danh sách chọn.
+
 ## Cấu trúc (không build, không framework)
 
 | File | Việc |
@@ -171,6 +181,8 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `js/sources.js` | Registry nguồn không phải camera cắm vào máy: màn hình chia sẻ, điện thoại (tiền tố mã, lật gương hay không, tên) |
 | `js/link-code.js` | Mã kết nối ngắn (gói / mở / dựng lại phần mô tả kênh dữ liệu), thuần, kiểm bằng `tools/link_check.mjs` |
 | `js/phone-link.js` | Máy tính: ghép điện thoại, kênh dữ liệu, nhận video (H.264 trước), số đo đường truyền mỗi giây |
+| `js/minis.js` | Hình thu nhỏ vẽ từ dữ liệu: bố cục (từ `arrange()`), các góc riêng, cả màn hình có người que |
+| `js/capture-box.js` | Bảng "Chụp và quay": chụp / quay × từng góc / cả màn hình, có hình; chọn góc quay, tiếng, nút quay |
 | `js/phone-pair.js` | Khung "Nối điện thoại" trong thẻ của góc (mã QR, các bước, đọc mã bằng camera hoặc dán, lỗi bằng chữ) |
 | `js/qr.js`, `js/qr-scan.js` | Vẽ mã QR (thư viện qrcode-generator); đọc mã QR bằng camera (BarcodeDetector có sẵn trong Chrome) |
 | `js/links-log.js` | Phần đầu file đường truyền (giải thích trường, vi + en) |

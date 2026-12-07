@@ -228,3 +228,66 @@ body.side-closed .tile .cap { left: 56px; } /* keep the first caption clear of t
 .pair .pasterow { display: flex; gap: 6px; }
 .pair .paste { flex: 1; min-width: 0; font: 12px Menlo, monospace; color: var(--ink); background: var(--raise); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; }
 .slothead .slotname { white-space: nowrap; } /* "View 1" never breaks, even beside a long phone status */
+
+/* ---------- visual menu (6/12/2026): sections with symbols, ⓘ notes, layout pictures, the photos-and-video table ---------- */
+.sechead { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.sechead h2 { margin: 0; padding: 0; border: 0; flex: 1; display: flex; align-items: center; gap: 7px; }
+.secico { font-size: 15px; color: var(--cyan); width: 18px; text-align: center; letter-spacing: 0; }
+.sublabel { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.sublabel > span { flex: 1; }
+button.ibtn { padding: 0; width: 22px; height: 22px; border-radius: 50%; font-size: 13px; line-height: 20px; color: var(--mut); background: transparent; }
+button.ibtn.on { color: var(--cyan-ink); background: var(--cyan); border-color: var(--cyan); }
+.secnote { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); }
+.ico { color: var(--cyan); margin-right: 3px; }
+.ctl.inline { grid-template-columns: auto 1fr; align-items: center; gap: 8px; }
+.ctl.inline > span { grid-column: auto; }
+
+/* layout pictures (minis.js) */
+.lays { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+button.laybtn { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; font-size: 11.5px; }
+button.laybtn .layname { text-align: center; }
+svg.mini { display: block; width: 100%; height: auto; }
+svg.mini .t rect { fill: #2b4166; stroke: #4d6b98; stroke-width: .6; }
+svg.mini .t .n { fill: var(--ink); font-size: 6px; font-weight: 700; }
+svg.mini .t.off rect { fill: transparent; stroke-dasharray: 2 1.5; }
+svg.mini .t.off .n { fill: var(--mut); }
+svg.mini .frame { fill: #000; stroke: var(--mut); stroke-width: 1; }
+svg.mini .none { fill: transparent; stroke: var(--line); stroke-dasharray: 2 1.5; }
+svg.mini .bone { stroke-width: 1.4; stroke-linecap: round; }
+svg.mini .head { fill: none; stroke-width: 1.2; }
+button.laybtn.on svg.mini .t rect { fill: #03313d; stroke: var(--cyan-ink); }
+button.laybtn.on svg.mini .t .n { fill: var(--cyan-ink); }
+
+/* the photos-and-video table (capture-box.js) */
+.capbox { display: grid; grid-template-columns: auto 1fr 1fr; gap: 7px 7px; align-items: center; padding: 9px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.caph { display: flex; flex-direction: column; gap: 2px; align-self: end; text-align: center; }
+.caph b { font-size: 12.5px; }
+.capsub { font-size: 10.5px; line-height: 1.3; color: var(--mut); }
+.cappic { height: 46px; display: flex; align-items: center; justify-content: center; }
+.cappic svg.mini { height: 100%; width: auto; max-width: 100%; }
+.caprow { font-size: 12px; font-weight: 650; white-space: nowrap; color: var(--mut); }
+button.shoot { font-size: 12px; padding: 6px 4px; }
+.capbox .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+button.chip { font-size: 12px; padding: 4px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+button.chip.wide { width: 100%; }
+.capbox button.chip.on { background: var(--rec); border-color: var(--rec); color: #fff; font-weight: 600; } /* red = will be recorded */
+.capsound { grid-column: 2 / 4; font-size: 12px; color: var(--mut); }
+.capsound.on { color: var(--ok); }
+.capgo { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; }
+.capgo button.rec { width: 100%; padding: 9px; }
+.capgo .reclive { margin: 0; font-size: 12px; }
+.sublabel > p { flex: 1; margin: 0; }
+/* folding sections and the compact view card */
+.sec { display: flex; flex-direction: column; gap: 9px; }
+.secbody { display: flex; flex-direction: column; gap: 9px; }
+button.sectitle { all: unset; cursor: pointer; display: flex; align-items: center; gap: 7px; width: 100%;
+  font-size: 11px; color: var(--mut); font-weight: 650; text-transform: uppercase; letter-spacing: .08em; }
+button.sectitle:hover { color: var(--ink); }
+button.sectitle:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 4px; }
+button.sectitle .caret { margin-left: auto; font-size: 10px; }
+button.sectitle .caret::before { content: "▾"; }
+.sec.closed button.sectitle .caret::before { content: "▸"; }
+.slotbtns button.share { width: auto; flex: none; }
+button.laybtn.on svg.mini .t .n { fill: var(--cyan); }
+button.laybtn .laypic { height: 52px; display: flex; align-items: center; justify-content: center; }
+button.laybtn svg.mini { height: 100%; width: auto; max-width: 100%; } /* a tall stage (iPad upright) keeps the pictures small */

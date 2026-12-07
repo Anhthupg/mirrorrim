@@ -19,15 +19,15 @@ export const STRINGS = {
   slot: { en: "View", vi: "Góc" },
   none: { en: "(not used)", vi: "(không dùng)" },
   mirror: { en: "mirror", vi: "lật gương" },
-  share: { en: "⧉ Share a screen / window here", vi: "⧉ Chia sẻ màn hình / cửa sổ vào góc này" },
+  share_short: { en: "⧉ Share a screen", vi: "⧉ Chia sẻ màn hình" },
   surf_monitor: { en: "Screen", vi: "Màn hình" }, // what was shared (Chrome's displaySurface)
   surf_window: { en: "Window", vi: "Cửa sổ" },
   surf_browser: { en: "Chrome tab", vi: "Tab Chrome" },
   share_note: {
-    en: "The bar “Sharing … / Stop sharing” is Chrome’s and always shows while sharing. To stop, press ✕ below. (Not mirrored, so text reads.)",
-    vi: "Thanh “Sharing … / Stop sharing” là của Chrome, luôn hiện khi đang chia sẻ. Muốn dừng: bấm ✕ dưới đây. (Không lật gương để chữ đọc được.)",
+    en: "The bar “Sharing … / Stop sharing” is Chrome’s and always shows while sharing. To stop, press ✕ above. (Not mirrored, so text reads.)",
+    vi: "Thanh “Sharing … / Stop sharing” là của Chrome, luôn hiện khi đang chia sẻ. Muốn dừng: bấm ✕ ở trên. (Không lật gương để chữ đọc được.)",
   },
-  share_stop: { en: "✕ Stop sharing in this view", vi: "✕ Dừng chia sẻ ở góc này" },
+  share_stop_short: { en: "✕ Stop sharing", vi: "✕ Dừng chia sẻ" },
   share_how: {
     en: "Chrome asks what to share: pick one window (or a tab, or the whole screen), then press Share.",
     vi: "Chrome sẽ hỏi chia sẻ gì: chọn một cửa sổ (hoặc một tab, cả màn hình) rồi bấm Share.",
@@ -82,7 +82,6 @@ export const STRINGS = {
   "mode_single-shot": { en: "once, then locked", vi: "tự động một lần rồi khoá" },
   mode_none: { en: "off", vi: "tắt" },
 
-  layout: { en: "Layout", vi: "Bố cục" },
   layout_grid: { en: "Grid", vi: "Lưới" },
   layout_focus: { en: "One large", vi: "Một góc lớn" },
   layout_single: { en: "One only", vi: "Chỉ một góc" },
@@ -93,7 +92,6 @@ export const STRINGS = {
   present: { en: "Show to player (hide controls)", vi: "Chiếu cho người chơi (ẩn nút)" },
   fullscreen: { en: "Full screen", vi: "Toàn màn hình" },
 
-  pose_head: { en: "Pose detection", vi: "Nhận diện tư thế" },
   pose_on: { en: "Turn on detection (Y)", vi: "Bật nhận diện (Y)" },
   pose_off: { en: "Turn off detection (Y)", vi: "Tắt nhận diện (Y)" },
   det_head: { en: "Model (D to switch)", vi: "Model (D để đổi)" },
@@ -152,7 +150,6 @@ export const STRINGS = {
     vi: "Bên trái người chơi một màu, bên phải một màu; màu thứ ba (trắng ở bộ logo) = giữa thân, HOẶC KHÔNG BIẾT BÊN: khi camera không thấy đầu và một vai (chỉ thấy cẳng tay, bàn tay) thì không ai biết đó là tay trái hay phải, nên app không tô màu bên. Áo hay nền trùng màu khung xương thì chọn bộ khác. Chỉ đổi màu khung xương, không đổi màu hình.",
   },
 
-  ang_head: { en: "Joint angles (degrees)", vi: "Số đo góc khớp (độ)" },
   ang_on: { en: "Show joint angles (A)", vi: "Bật số đo góc (A)" },
   ang_off: { en: "Hide joint angles (A)", vi: "Tắt số đo góc (A)" },
   ang_pick: {
@@ -198,7 +195,6 @@ export const STRINGS = {
     vi: "180° = thẳng hàng. Đây là góc NHÌN THẤY trong hình của camera này (2D): đúng khi khớp cử động trong mặt phẳng đối diện camera (ví dụ khuỷu nhìn từ bên hông); nhìn chéo thì số lệch. Cổ tay cần thấy cả khuỷu và bàn tay; chọn đốt ngón thì bàn tay tự bật. Không thấy đầu và vai thì không biết bên: khớp đã chọn được đo trên tay / chân đang thấy, màu trung tính.",
   },
 
-  mic_head: { en: "Microphone (sound)", vi: "Micro (ghi tiếng)" },
   mic_allow: { en: "Allow microphone", vi: "Cho phép dùng micro" },
   mic_none: { en: "(no sound)", vi: "(không ghi tiếng)" },
   mic_n: { en: "Microphone", vi: "Micro" }, // a microphone with no name yet: "Microphone 1"
@@ -219,12 +215,6 @@ export const STRINGS = {
   mic_err_OverconstrainedError: { en: "the microphone cannot run with these settings", vi: "micro không chạy được với cài đặt này" },
   mic_err_ended: { en: "the microphone was unplugged or stopped", vi: "micro đã bị rút ra hoặc ngừng" },
 
-  rec_head: { en: "Record", vi: "Ghi lại" },
-  rec_what: { en: "What to record", vi: "Ghi những gì" },
-  rec_view: { en: "View {n} · {name}", vi: "Góc {n} · {name}" },
-  rec_screen: { en: "Whole screen: the grid as seen, as one video, with sound", vi: "Cả màn hình: lưới như đang thấy, thành một video, kèm tiếng" },
-  rec_audio_yes: { en: "+ sound: {name}", vi: "+ tiếng: {name}" },
-  rec_audio_no: { en: "no sound (no microphone chosen above)", vi: "không ghi tiếng (chưa chọn micro ở trên)" },
   rec_clean: {
     en: "Each view's video is the camera's own picture: no skeleton, no display adjustment, not mirrored. With detection on, a raw skeleton file (.jsonl) is saved too.",
     vi: "Video từng góc là hình gốc của camera: không khung xương, không chỉnh hiển thị, không lật gương. Đang bật nhận diện thì lưu thêm file khung xương thô (.jsonl).",
@@ -237,11 +227,7 @@ export const STRINGS = {
   rec_part_audio: { en: "sound", vi: "tiếng" },
   rec_part_screen: { en: "whole screen", vi: "cả màn hình" },
   rec_part_skel: { en: "skeleton", vi: "khung xương" },
-  record: { en: "● Record", vi: "● Ghi" },
-  stop: { en: "■ Stop recording", vi: "■ Dừng ghi" },
   recording: { en: "Recording {what} · {time}", vi: "Đang ghi {what} · {time}" },
-  snap_views: { en: "Snapshot each view", vi: "Chụp từng góc" },
-  snap_screen: { en: "Snapshot the screen", vi: "Chụp cả màn hình" },
   snapped: { en: "Saved {n} pictures (PNG) to the chosen folder.", vi: "Đã lưu {n} ảnh (PNG) vào thư mục đã chọn." },
   folder_hint: {
     en: "The first Record or Snapshot asks for a folder. Any folder works EXCEPT the whole home, Desktop, Documents or Downloads folder (Chrome says “contains system files”); a folder inside them is fine, e.g. Desktop/MirrorriM (make it with “New Folder”).",
@@ -293,6 +279,31 @@ export const STRINGS = {
   keys: {
     en: "Keys: 1–4 enlarge a view · G F S R layout · B screen on/off · M mirror · Y detection · D model · T hands · A joint angles · H menu · P show to player · Esc back",
     vi: "Phím: 1–4 phóng to một góc · G F S R bố cục · B bật/tắt màn hình · M lật gương · Y nhận diện · D model · T bàn tay · A số đo góc · H menu · P chiếu cho người chơi · Esc quay lại",
+  },
+  // ---- menu sections (panel.js SECTIONS) and the photos-and-video table (capture-box.js) ----
+  sec_src: { en: "Video sources", vi: "Nguồn hình" },
+  sec_layout: { en: "Layout", vi: "Bố cục" },
+  sec_capture: { en: "Photos and video", vi: "Chụp và quay" },
+  sec_mic: { en: "Microphone (sound)", vi: "Micro (ghi tiếng)" },
+  sec_pose: { en: "Pose detection", vi: "Nhận diện tư thế" },
+  sec_angles: { en: "Joint angles (degrees)", vi: "Số đo góc khớp (độ)" },
+  keys_head: { en: "⌨ Keyboard shortcuts", vi: "⌨ Phím tắt" },
+  cap_each: { en: "Each view", vi: "Từng góc" },
+  cap_each_sub: { en: "a file per view, clean: no skeleton, not mirrored", vi: "mỗi góc một file, sạch: không khung xương, không lật" },
+  cap_screen: { en: "Whole screen", vi: "Cả màn hình" },
+  cap_screen_sub: { en: "one file, as you see it: skeleton included", vi: "một file, như đang thấy: có khung xương" },
+  cap_screen_sub_nopose: { en: "one file, as you see it (with the skeleton when detection is on)", vi: "một file, như đang thấy (có khung xương khi bật nhận diện)" },
+  cap_screen_short: { en: "whole screen", vi: "cả màn hình" },
+  cap_photo: { en: "◉ Photo", vi: "◉ Chụp" },
+  cap_video: { en: "● Video", vi: "● Quay" },
+  cap_sound: { en: "♪ Sound", vi: "♪ Tiếng" },
+  cap_shoot: { en: "◉ Take", vi: "◉ Chụp" },
+  cap_sound_none: { en: "none: choose a microphone under ♪ below", vi: "không: chọn micro ở mục ♪ bên dưới" },
+  cap_go: { en: "● Start recording", vi: "● Bắt đầu quay" },
+  cap_stop: { en: "■ Stop recording", vi: "■ Dừng quay" },
+  folder_none: {
+    en: "No folder chosen yet: Chrome asks at the first photo or video (ⓘ above says which folders it accepts).",
+    vi: "Chưa chọn thư mục: lần đầu chụp hay quay Chrome sẽ hỏi (ⓘ ở trên nói thư mục nào được).",
   },
   // ---- phones as cameras (phone-link.js, phone-pair.js on the computer; phone.js on the phone) ----
   phone_pick: { en: "☏ Phone over Wi-Fi…", vi: "☏ Điện thoại qua Wi-Fi…" }, // option in each view's list

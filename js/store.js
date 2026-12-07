@@ -13,7 +13,7 @@ import { ANGLE_IDS, DEFAULT_ANGLES, needsHands } from "./angles.js";
 
 const SAVE_KEY = `${APP.slug}.v1`;
 const KEEP = ["lang", "slots", "layout", "focus", "mirror", "res", "sideOpen", "adjust", "camSettings", "poseMinConf", "detector",
-  "mic", "recViews", "recScreen", "palette", "anglesOn", "angleSel", "angleViews"]; // remembered
+  "mic", "recViews", "recScreen", "palette", "anglesOn", "angleSel", "angleViews", "secClosed"]; // remembered
 const LOGGED = new Set(["slot", "pick", "layout", "mirror", "screen", "res", "present", "rec", "adjust", "camSet", "camReset", "pose",
   "addSource", "dropSource", "sourceInfo", "hands", "poseConf", "detector", "mic", "palette", "snap", "angles", "angleSel", "angleView"]);
 
@@ -49,6 +49,7 @@ const initial = {
   anglesOn: false, // show joint angles (degrees) on the views; needs detection (turned on with it)
   angleSel: DEFAULT_ANGLES.slice(), // which angles (angles.js ids)
   angleViews: Array(MAX_VIEWS).fill(true), // which views show them
+  secClosed: [], // menu sections folded away (panel.js SECTIONS ids)
   folderName: null, // name of the folder recordings and snapshots go to, once chosen (never saved: Chrome asks again after a reload)
   pairing: null, // while a phone is being connected (phone-link.js): {i, step: making|wait|connecting|link|error, url, local, err, scan}; never saved
   rec: null, // {stamp, at, parts: {views, audio, screen}} while recording
@@ -85,6 +86,7 @@ function load() {
     if (typeof saved.anglesOn === "boolean") s.anglesOn = saved.anglesOn;
     if (Array.isArray(saved.angleSel)) s.angleSel = saved.angleSel.filter((id) => ANGLE_IDS.has(id));
     if (Array.isArray(saved.angleViews) && saved.angleViews.length === MAX_VIEWS) s.angleViews = saved.angleViews.map(Boolean);
+    if (Array.isArray(saved.secClosed)) s.secClosed = saved.secClosed.filter((x) => typeof x === "string");
   } catch { /* nothing saved yet */ }
   return s;
 }
@@ -135,6 +137,8 @@ function reduce(s, a) {
       angleViews[a.i] = !angleViews[a.i];
       return { ...s, angleViews };
     }
+    case "secToggle":
+      return { ...s, secClosed: s.secClosed.includes(a.id) ? s.secClosed.filter((x) => x !== a.id) : [...s.secClosed, a.id] };
     case "folder":
       return s.folderName === a.name ? s : { ...s, folderName: a.name };
     case "snap": // snapshots saved: logged with their file names

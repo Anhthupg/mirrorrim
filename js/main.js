@@ -187,13 +187,16 @@ function onPhone(i) {
 }
 
 const root = document.getElementById("app");
+let stageRef = null;
 const panel = buildPanel(root, {
   dispatch, getState, onAllow, onAllowMic, onShare, onRecord, onExportLog, onSnapViews, onSnapScreen,
+  stageAspect: () => (stageRef ? stageRef.aspect() : 16 / 10), // the stage is built just below
   onPhone, onPairAnswer: phoneLink.acceptAnswer, onPairCancel: phoneLink.cancelPairing, getScanStream: qrScan.stream, canScan: qrScan.can,
   canRecord: rec.canRecord(), canSave: folder.canSave(), getMic: media.getMic,
   onReopen: (id) => media.reopen(id, getState(), dispatch),
 });
 const stage = buildStage(root, { dispatch, getState, getStream: media.getStream });
+stageRef = stage;
 phoneLink.init({ dispatch, getState, line: rec.links });
 bindKeys(getState, dispatch);
 

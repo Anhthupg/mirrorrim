@@ -83,14 +83,14 @@ if (N === 2) { // two views lie along the stage's long side (wide window → sid
 }
 const micOk = await ev(`(() => { const s = document.querySelector(".micsel"); if (!s || s.options.length < 2) return false; s.value = s.options[1].value; s.dispatchEvent(new Event("change")); return true; })()`);
 await sleep(2500);
-check("micro giả mở được, xử lý giọng nói tắt", micOk && /kHz/.test(await ev(`document.querySelector(".side > .st").textContent`)) && !/vẫn bật|kept on/.test(await ev(`document.querySelector(".side > .st").textContent`)));
-await ev(`(() => { const b = [...document.querySelectorAll(".chk input")].pop(); if (!b.checked) b.click(); })()`); // whole screen
+check("micro giả mở được, xử lý giọng nói tắt", micOk && /kHz/.test(await ev(`document.querySelector(".micst").textContent`)) && !/vẫn bật|kept on/.test(await ev(`document.querySelector(".micst").textContent`)));
+await ev(`(() => { const b = document.querySelector(".capbox .chip.wide"); if (!b.classList.contains("on")) b.click(); })()`); // whole screen
 await click("button.rec");
 await sleep(5000);
 check("đang ghi", /\d/.test(await ev(`document.querySelector("button.rec").nextElementSibling.textContent`)) && (await ev(`document.querySelector("button.rec").classList.contains("on")`)));
-await click(".row2 button", (await ev(`document.documentElement.lang`)) === "vi" ? "Chụp từng góc" : "Snapshot each view");
+await click(".capbox .shoot.each"); // photo of each view
 await sleep(800);
-await click(".row2 button", (await ev(`document.documentElement.lang`)) === "vi" ? "Chụp cả màn hình" : "Snapshot the screen");
+await click(".capbox .shoot.screen"); // photo of the whole screen
 await sleep(1500);
 await click("button.rec");
 await sleep(3500);

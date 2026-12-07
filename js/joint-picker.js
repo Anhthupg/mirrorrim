@@ -99,13 +99,19 @@ export function buildJointPicker({ dispatch, getState }) {
   const viewsWord = el("span", { class: "small muted" });
   const viewChips = Array.from({ length: MAX_VIEWS }, (_, i) => el("button", { class: "chip", onclick: () => dispatch({ type: "angleView", i }) }, String(i + 1)));
   const chosen = el("p", { class: "small" });
-  const note = el("p", { class: "small muted" });
+  const note = el("p", { class: "small muted secnote" }); // the long explanation, behind an ⓘ (opens in place)
+  note.hidden = true;
+  const ibtn = el("button", { class: "ibtn", "aria-expanded": "false", onclick: () => {
+    note.hidden = !note.hidden;
+    ibtn.classList.toggle("on", !note.hidden);
+    ibtn.setAttribute("aria-expanded", String(!note.hidden));
+  } }, "ⓘ");
   const root = el("div", { class: "jp" },
     toggle, howTo,
     el("div", { class: "figs" }, el("figure", {}, bodyFig, capBody), el("figure", {}, handFig, capHand)),
     el("div", { class: "seg" }, ...presets),
     el("div", { class: "chips" }, viewsWord, ...viewChips),
-    chosen, note);
+    el("div", { class: "sublabel" }, chosen, ibtn), note);
 
   function update(s) {
     const L = s.lang;
