@@ -3,6 +3,7 @@
 // address, a password and a key fingerprint. Those few values are all a code carries:
 //   computer → phone: in the QR code the phone scans (the phone page's address + "#" + code)
 //   phone → computer: in the QR code the computer's camera reads (or copied and pasted)
+// The phone uses the computer's password and key but not its addresses: it waits to be called (phone.js says why).
 // The first connection is a DATA CHANNEL only, because its description is short and the same in every browser, so it
 // can be rebuilt from these values safely (rebuild()). The video is added afterwards over that channel, with the full
 // descriptions the browsers make themselves (phone-link.js, phone.js): no video description is ever rebuilt.

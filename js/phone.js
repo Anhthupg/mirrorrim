@@ -28,6 +28,7 @@ let st = {
   cam: null,
   quality: "720",
   code: "", // this phone's answer code
+  renewed: false, // the code was made again (the computer had not read the first in time)
   copied: false,
   preview: true,
   sent: null, // {w, h, fps} from the sender's own counters
@@ -107,22 +108,44 @@ async function switchCamera(deviceId) {
 }
 
 // ---- connection ----
-async function answer() {
-  pc = new RTCPeerConnection({ iceServers: [] }); // same network only: no outside server is asked for anything
-  pc.ondatachannel = (e) => {
+// This phone's answer, as a code. The phone does NOT try to reach the computer: it is given the computer's password
+// and key but not its addresses, so it only waits, as long as it takes, and the computer (once it has read the code)
+// calls the phone at the addresses in that code. Why (6/12/2026, the first try on a real iPhone): when the phone tried
+// first and the computer had not read the code yet, the phone gave up after a while and said "lost", and its tries
+// spoiled the computer's waiting connection, so even a fresh code failed. Measured headless: the code read after
+// 100 s still connects at once.
+// Should a browser give up anyway, a fresh answer to the SAME computer code is made and shown instead; an attempt that
+// fails within seconds of being shown means the browser or the network blocks direct connections, said in words.
+async function answer(renewed = false) {
+  const mine = new RTCPeerConnection({ iceServers: [] }); // same network only: no outside server is asked for anything
+  pc = mine;
+  dc = null;
+  mine.ondatachannel = (e) => {
+    if (pc !== mine) return;
     dc = e.channel;
     dc.onopen = onOpen;
     dc.onmessage = (m) => onMessage(JSON.parse(m.data));
-    dc.onclose = () => { if (st.step !== "stopped") lost(); };
+    dc.onclose = () => { if (pc === mine && st.step !== "stopped") lost(); };
   };
-  pc.onconnectionstatechange = () => {
-    if (pc?.connectionState === "connected" && st.step === "answer") set({ step: "link" });
-    if (pc?.connectionState === "failed" && st.step !== "stopped") lost();
+  mine.onconnectionstatechange = () => {
+    if (pc !== mine) return;
+    const s = mine.connectionState;
+    if (s === "connected" && st.step === "answer") set({ step: "link" });
+    if (s !== "failed" || st.step === "stopped") return;
+    if (dc?.readyState === "open") return lost(); // it was connected: really lost
+    if (Date.now() - (mine.shownAt ?? Date.now()) < 5000) { // gave up at once: blocked, not just unread
+      close();
+      return set({ step: "error", err: t("ph_err_net", st.lang) });
+    }
+    try { mine.close(); } catch { /* closed */ }
+    answer(true);
   };
-  await pc.setRemoteDescription({ type: "offer", sdp: rebuild(st.offer) });
-  await pc.setLocalDescription(await pc.createAnswer());
-  await gathered(pc);
-  set({ step: "answer", code: pack(pc.localDescription.sdp, { kind: "answer", tag: st.offer.ufrag }) });
+  await mine.setRemoteDescription({ type: "offer", sdp: rebuild({ ...st.offer, cands: [] }) }); // no addresses: wait to be called
+  await mine.setLocalDescription(await mine.createAnswer());
+  await gathered(mine);
+  if (pc !== mine) return;
+  mine.shownAt = Date.now();
+  set({ step: "answer", code: pack(mine.localDescription.sdp, { kind: "answer", tag: st.offer.ufrag }), renewed, copied: false });
 }
 
 let making = false;
@@ -269,6 +292,7 @@ function render() {
   forView.textContent = st.view ? t("ph_for_view", lang, { n: st.view }) : "";
   forView.hidden = !st.view || ["nocode", "error"].includes(st.step);
   msg.textContent = st.step === "nocode" ? t("ph_nocode", lang) : st.step === "link" ? t("ph_waiting", lang)
+    : st.step === "answer" ? t(st.renewed ? "ph_new_code" : "ph_wait_read", lang)
     : st.step === "stopped" ? t("ph_stopped", lang) : st.step === "lost" ? t("ph_lost", lang) : "";
   msg.hidden = !msg.textContent;
   errLine.textContent = st.step === "error" || st.err ? t("ph_err", lang, { why: st.err }) : "";

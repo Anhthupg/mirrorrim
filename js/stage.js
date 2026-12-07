@@ -108,5 +108,8 @@ export function buildStage(root, { dispatch, getState, getStream }) {
     return new Promise((res) => c.toBlob(res, "image/png"));
   }
 
-  return { update, poseTargets, drawPose, clearPose, scene, frame };
+  // The views' video elements on screen (for reading a phone's QR code from any of them).
+  const videos = () => tiles.filter((T) => !T.tile.hidden && T.v.srcObject && T.v.videoWidth).map((T) => T.v);
+
+  return { update, poseTargets, drawPose, clearPose, scene, frame, videos };
 }

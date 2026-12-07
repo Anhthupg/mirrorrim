@@ -177,12 +177,13 @@ function onExportLog() {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-// Connect a phone to view i (phone-link.js). Its answer code is read with a camera of this computer that no view
-// uses, if there is one (else the first), when Chrome can read QR codes; pasting always works.
+// Connect a phone to view i (phone-link.js). Its answer code is read from every view on screen (qr-scan.js); an
+// extra camera is read only when no view shows a camera of this computer (every view a phone, or none yet): then the
+// first camera. Pasting always works.
 function onPhone(i) {
   const s = getState();
-  const free = s.devices.find((d) => !s.slots.includes(d.id)) || s.devices[0];
-  phoneLink.startPairing(i, qrScan.can() ? free?.id ?? null : null);
+  const localShown = s.slots.some((id) => s.devices.some((d) => d.id === id));
+  phoneLink.startPairing(i, qrScan.can() && !localShown ? s.devices[0]?.id ?? null : null);
 }
 
 const root = document.getElementById("app");
@@ -241,7 +242,8 @@ subscribe((s, action) => {
   queueMicrotask(() => {
     const now = getState();
     media.reconcile(now, dispatch); // after the current dispatch finishes
-    qrScan.sync(now.pairing?.step === "wait" ? now.pairing.scan : null, phoneLink.acceptAnswer, () => panel.update(getState()));
+    qrScan.sync({ active: now.pairing?.step === "wait", deviceId: now.pairing?.scan ?? null, views: stage.videos,
+      onText: phoneLink.acceptAnswer, onChange: () => panel.update(getState()) });
     if (action.type === "camSet") media.syncCamera(action.id, now.camSettings[action.id], dispatch);
     if (action.type === "camReset") media.syncCamera(action.id, null, dispatch, true);
     syncHands(now); // keeps pose.opts in line with state first

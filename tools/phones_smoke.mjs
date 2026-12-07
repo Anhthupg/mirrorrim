@@ -91,27 +91,49 @@ const READ_QR = (sel) => `(async () => { const c = document.querySelector(${JSON
   const r = await new BarcodeDetector({ formats: ["qr_code"] }).detect(await createImageBitmap(c)); return r[0]?.rawValue || null; })()`;
 
 // ---- the computer ----
+// Every camera the app opens by its id (a view, or the extra camera that reads codes) shows a picture this test draws
+// (window.__scan): a phone's QR code is "held up" to the computer by drawing it there. Only in this test.
 const app = await windowAt(new URL("?reset=1&pose=1&hands=1", BASE).href, `window.showDirectoryPicker = async () =>
   (await navigator.storage.getDirectory()).getDirectoryHandle("phones", { create: true });
-  // the camera the app reads the phone's code with = a picture this test draws (window.__scan), when one is drawn
   const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   navigator.mediaDevices.getUserMedia = (c) => {
-    if (c?.video?.deviceId && !window.__scan) { window.__scan = document.createElement("canvas"); window.__scan.width = 640; window.__scan.height = 480;
-      const g = window.__scan.getContext("2d"); g.fillStyle = "#777"; g.fillRect(0, 0, 640, 480); return Promise.resolve(window.__scan.captureStream(10)); }
-    if (c?.video?.deviceId && window.__scanUsed !== true) return Promise.resolve(window.__scan.captureStream(10));
-    return gum(c);
+    if (!c?.video?.deviceId) return gum(c);
+    if (!window.__scan) { window.__scan = document.createElement("canvas"); window.__scan.width = 640; window.__scan.height = 480;
+      const g = window.__scan.getContext("2d"); g.fillStyle = "#777"; g.fillRect(0, 0, 640, 480); }
+    return Promise.resolve(window.__scan.captureStream(10));
   };`);
 await sleep(3000);
-await app.ev(`document.querySelector("button.primary")?.click()`); // allow cameras (fake): the scanner list gets names
+await app.ev(`document.querySelector("button.primary")?.click()`); // allow cameras (fake): the camera lists get names
 await sleep(1500);
+const LIB_URL = JSON.stringify(new URL("vendor/qrcode-generator/qrcode.mjs", BASE).href);
+const holdUp = (code) => app.ev(`(async () => { const { qrcode } = await import(${LIB_URL}); const q = qrcode(0, "M");
+  q.addData(${JSON.stringify(code)}, "Byte"); q.make(); const n = q.getModuleCount(), cell = Math.floor(400 / (n + 8)), g = window.__scan.getContext("2d");
+  const tick = () => { g.fillStyle = "#777"; g.fillRect(0, 0, 640, 480); g.fillStyle = "#fff"; g.fillRect(120, 40, (n + 8) * cell, (n + 8) * cell); g.fillStyle = "#000";
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(120 + (k + 4) * cell, 40 + (r + 4) * cell, cell, cell); };
+  clearInterval(window.__scanTimer); tick(); window.__scanTimer = setInterval(tick, 100); })()`);
+const putDown = () => app.ev(`(() => { clearInterval(window.__scanTimer); const g = window.__scan?.getContext("2d"); if (g) { g.fillStyle = "#777"; g.fillRect(0, 0, 640, 480); } })()`);
+const setView = (i, value) => app.ev(`(() => { const s = document.querySelectorAll(".slot > select")[${i}]; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change")); })()`);
 
-// ---- the phones ----
+// How each phone's code reaches the computer (the person's real choices):
+//   1: held up to a camera that is SHOWING in a view (view 4 shows the computer's camera; no extra camera chosen)
+//   2: held up to the extra camera (no view shows a camera of this computer, so the app reads the first camera)
+//   3: read only after 100 s (the person is slow): the phone must still be waiting with the same code, and connect
+//   4: pasted
+const HOW = ["view", "extra", "late", "paste"];
 const phones = [];
+if (N >= 1) {
+  await setView(3, await app.ev(`document.querySelectorAll(".slot > select")[3].options[1].value`)); // the computer's camera in view 4
+  await until(app, `/×/.test(document.querySelectorAll(".slot .st")[3]?.textContent || "")`, 8000);
+}
 for (let i = 0; i < N; i++) {
-  await app.ev(`(() => { const s = document.querySelectorAll(".slot > select")[${i}]; s.value = "pick:phone"; s.dispatchEvent(new Event("change")); })()`);
+  const how = HOW[i];
+  await setView(i, "pick:phone");
   const url = await until(app, READ_QR(".pair .qr"), 10000);
   check(`góc ${i + 1}: mã QR của máy tính đọc lại được`, !!url && /phone\.html#M1~o~/.test(url), url ? `${url.length} ký tự` : "không đọc được");
   if (!url) break;
+  const extra = await app.ev(`document.querySelector(".pair select")?.value || ""`);
+  if (how === "view") check("có camera của máy này trên màn hình → không mở thêm camera nào để đọc", extra === "", extra);
+  if (how === "extra") check("không góc nào là camera của máy này → đọc thêm bằng camera đầu tiên", extra !== "", extra.slice(0, 12));
   if (i === 0) await shot(app, "app-pairing");
   const phone = await windowAt(new URL(`phone.html#${url.split("#")[1]}`, BASE).href);
   await phone.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); // an iPhone-sized screen
@@ -119,26 +141,27 @@ for (let i = 0; i < N; i++) {
   if (i === 0) await shot(phone, "phone-1-start");
   const hashGone = await phone.ev(`location.hash === ""`);
   await phone.ev(`[...document.querySelectorAll("button.primary")].find((b) => b.offsetParent)?.click()`); // "Turn the camera on"
-  const code = await until(phone, `document.querySelector(".code")?.value || null`, 10000);
+  let code = await until(phone, `document.querySelector(".code")?.value || null`, 10000);
   const qr = code ? await until(phone, READ_QR(".qrbox .qr"), 5000) : null;
   if (i === 0) await shot(phone, "phone-2-code");
   check(`điện thoại ${i + 1}: mã trả lời hiện ra, mã QR đọc lại đúng, địa chỉ đã xoá mã`, !!code && qr === code && hashGone, code ? `${code.length} ký tự` : "");
-  if (i === 0) { // hold the phone's QR code up to the app's (stand-in) camera
-    await app.ev(`(async () => { const { qrcode } = await import(${JSON.stringify(new URL("vendor/qrcode-generator/qrcode.mjs", BASE).href)}); const q = qrcode(0, "M");
-      q.addData(${JSON.stringify(code || "")}, "Byte"); q.make(); const n = q.getModuleCount(), cell = Math.floor(400 / (n + 8)), g = window.__scan.getContext("2d");
-      const tick = () => { g.fillStyle = "#777"; g.fillRect(0, 0, 640, 480); g.fillStyle = "#fff"; g.fillRect(120, 40, (n + 8) * cell, (n + 8) * cell); g.fillStyle = "#000";
-        for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(120 + (k + 4) * cell, 40 + (r + 4) * cell, cell, cell); };
-      tick(); window.__scanTimer = setInterval(tick, 100); })()`);
-  } else {
-    await app.ev(`(() => { const p = document.querySelector(".pair .paste"); p.value = ${JSON.stringify(code || "")};
-      p.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" })); })()`);
+  if (how === "late") { // nobody reads it for 100 s (on a real iPhone the phone used to give up and say "lost")
+    await sleep(100000);
+    const after = await phone.ev(`JSON.stringify({ code: document.querySelector(".code")?.value, msg: document.querySelector(".msg")?.textContent || "" })`);
+    const a = JSON.parse(after);
+    check("100 giây chưa ai đọc mã → điện thoại vẫn chờ, cùng mã, không báo mất kết nối", a.code === code && !/lost|mất kết nối/.test(a.msg), a.msg);
   }
+  if (how === "view" || how === "extra") await holdUp(code || "");
+  else await app.ev(`(() => { const p = document.querySelector(".pair .paste"); p.value = ${JSON.stringify(code || "")};
+      p.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" })); })()`);
   const live = await until(app, `(() => { const st = document.querySelectorAll(".slot .st")[${i}]; return st && /Mb\\/s/.test(st.textContent) ? st.textContent : null; })()`, 20000);
-  if (i === 0) await app.ev(`clearInterval(window.__scanTimer); window.__scanUsed = true`);
-  check(`góc ${i + 1}: hình điện thoại tới${i === 0 ? " (mã đọc bằng camera của máy tính)" : " (mã dán)"}`, !!live, live || `không tới · ${await app.ev(`JSON.stringify({ pair: document.querySelector(".pair")?.hidden ? "ẩn" : document.querySelector(".pair .pairst")?.textContent, sel: [...document.querySelectorAll(".slot > select")].map((x) => x.value), st: [...document.querySelectorAll(".slot .st")].map((x) => x.textContent) })`)}`);
+  await putDown();
+  const wordsHow = { view: "mã đưa trước camera đang hiện ở một góc", extra: "mã đưa trước camera ngoài màn hình", late: "mã đọc sau 100 giây, dán", paste: "mã dán" }[how];
+  check(`góc ${i + 1}: hình điện thoại tới (${wordsHow})`, !!live, live || `không tới · ${await app.ev(`JSON.stringify({ pair: document.querySelector(".pair")?.hidden ? "ẩn" : document.querySelector(".pair .pairst")?.textContent, sel: [...document.querySelectorAll(".slot > select")].map((x) => x.value), st: [...document.querySelectorAll(".slot .st")].map((x) => x.textContent) })`)}`);
   const phLive = await until(phone, `(() => { const x = document.querySelector(".live"); return x && x.textContent ? x.textContent : null; })()`, 8000);
   check(`điện thoại ${i + 1}: báo đang gửi (số thật của trình duyệt)`, !!phLive, phLive || "");
   if (i === 0) await shot(phone, "phone-3-live");
+  if (how === "view" && N >= 2) await setView(3, ""); // the computer's camera leaves view 4: from now on no view shows one
   phones.push(phone);
 }
 
@@ -170,6 +193,8 @@ const L = log ? JSON.parse(log.text) : null;
 const phoneSources = (L?.sources || []).filter((x) => x.kind === "phone");
 check("nhật ký: điện thoại là nguồn, có tên camera của nó", phoneSources.length === phones.length && phoneSources.every((x) => "label" in x),
   phoneSources.map((x) => `${x.name} (${x.label || "?"})`).join(", "));
+const drops = (L?.entries || []).filter((e) => e.type === "dropSource").map((e) => `${e.reason || "?"} @${e.ms} ms`);
+check("không điện thoại nào tự rớt trong lúc chạy", drops.length === 0, drops.join(", "));
 check("nhật ký: mỗi file có start_ms / stop_ms", !!L?.recording?.files?.length && L.recording.files.filter((f) => f.kind === "view").every((f) => f.start_ms != null && f.stop_ms != null));
 
 // ---- a phone disconnects itself; the computer stops another view ----

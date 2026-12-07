@@ -304,15 +304,15 @@ export const STRINGS = {
     vi: "Dùng camera của điện thoại quét mã này, mở trang hiện ra, bấm “Bật camera”.",
   },
   pair_s3: {
-    en: "The phone then shows a code: hold it up to this computer’s camera (20–40 cm away), or press “Copy code” on the phone and paste it below.",
-    vi: "Điện thoại sẽ hiện một mã: đưa nó trước camera của máy này (cách 20–40 cm), hoặc bấm “Chép mã” trên điện thoại rồi dán vào ô dưới.",
+    en: "The phone then shows a code: hold it up to any camera you see on this screen (20–40 cm away), or press “Copy code” on the phone and paste it below.",
+    vi: "Điện thoại sẽ hiện một mã: đưa nó trước camera nào đang hiện trên màn hình này cũng được (cách 20–40 cm), hoặc bấm “Chép mã” trên điện thoại rồi dán vào ô dưới.",
   },
   pair_making: { en: "Making the code…", vi: "Đang tạo mã…" },
-  pair_wait: { en: "Waiting for the phone’s code…", vi: "Đang chờ mã của điện thoại…" },
+  pair_wait: { en: "Waiting for the phone’s code: reading every view on screen…", vi: "Đang chờ mã của điện thoại: đang đọc ở mọi góc trên màn hình…" },
   pair_connecting: { en: "Connecting…", vi: "Đang nối…" },
   pair_link: { en: "Connected: waiting for the phone’s picture…", vi: "Đã nối: đang chờ hình từ điện thoại…" },
-  pair_scan_with: { en: "Read the phone’s code with:", vi: "Đọc mã của điện thoại bằng:" },
-  pair_scan_off: { en: "(do not read)", vi: "(không đọc)" },
+  pair_scan_with: { en: "Also read with a camera not on screen:", vi: "Đọc thêm bằng một camera không có trên màn hình:" },
+  pair_scan_off: { en: "(none: the views are enough)", vi: "(không: đọc ở các góc là đủ)" },
   pair_scan_none: {
     en: "This Chrome cannot read QR codes from a camera: use “Copy code” on the phone and paste it here.",
     vi: "Chrome này không đọc được mã QR từ camera: bấm “Chép mã” trên điện thoại rồi dán vào đây.",
@@ -367,6 +367,15 @@ export const STRINGS = {
     vi: "Đã chép. Trên máy tính, dán vào ô mã. (iPhone và Mac cùng Apple ID: dán thẳng trên Mac.)",
   },
   ph_waiting: { en: "Waiting for the computer…", vi: "Đang chờ máy tính…" },
+  ph_wait_read: { en: "Waiting for the computer to read this code…", vi: "Đang chờ máy tính đọc mã này…" },
+  ph_new_code: {
+    en: "The code was renewed (the computer had not read it in time): show this new one.",
+    vi: "Mã đã được làm mới (máy tính chưa đọc kịp): đưa mã mới này.",
+  },
+  ph_err_net: {
+    en: "this browser or network stops direct connections at once. Try Safari, or another Wi-Fi.",
+    vi: "trình duyệt hay mạng này chặn kết nối trực tiếp ngay lập tức. Thử Safari, hoặc một Wi-Fi khác.",
+  },
   ph_live: { en: "Sending to view {n} · {w} × {h} · {fps} frames/s", vi: "Đang gửi tới góc {n} · {w} × {h} · {fps} khung/giây" },
   ph_keep: {
     en: "Keep this page open and the screen on: locking the phone or switching apps stops the picture.",
