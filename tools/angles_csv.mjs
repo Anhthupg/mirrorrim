@@ -43,11 +43,11 @@ const out = [
 let filled = 0;
 for (const l of lines) {
   const people = (l.people || []).map((p) => ({ fmt: p.fmt, kpts: p.kpts }));
-  // A hand's side is used only if it is known by the same rule as live: from Holistic, or found at the wrist of a body
-  // that shows the head and a shoulder. Files saved by older versions carried MediaPipe's guess or a side "tracked"
-  // from earlier frames: those count as unknown here.
+  // A hand's side is used only if it is known by the same rule as live: found at the wrist of a body (or given by
+  // Holistic) that shows the head and a shoulder. Files saved by older versions carried MediaPipe's guess, a side
+  // "tracked" from earlier frames, or Holistic's side without a head: those count as unknown here.
   const bodyKnown = people.length > 0 && sideKnown(people[0], minConf);
-  const hands = (l.hands || []).map((h) => ({ side: h.side_from === "holistic" || (h.side_from === "body" && bodyKnown) ? h.side : null,
+  const hands = (l.hands || []).map((h) => ({ side: (h.side_from === "holistic" || h.side_from === "body") && bodyKnown ? h.side : null,
     sideFrom: h.side_from, pts: h.pts }));
   const got = {};
   for (const m of measure(people, hands, null, minConf)) {

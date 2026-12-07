@@ -75,15 +75,18 @@ export function header(stamp) {
       },
       "hands[].side_from": {
         vi: "body = tìm thấy ở cổ tay của thân (chỉ biết bên khi thân có thấy đầu và một vai); holistic = tay trái/phải "
-          + "của chính Holistic; mediapipe = không có thân nên không biết bên. label = nhãn trái/phải MediaPipe tự đoán, "
-          + "giữ để đối chiếu, KHÔNG dùng làm bên (nó đổi qua lại giữa các khung). Cùng một bàn tay tìm ra hai lần (cổ "
+          + "của chính Holistic (cũng chỉ biết bên khi thân có thấy đầu và một vai); mediapipe = không có thân nên không biết bên. label = nhãn trái/phải MediaPipe tự đoán "
+          + "từ hình bàn tay, giữ để đối chiếu (tools/handedness_check.mjs), KHÔNG dùng làm bên (nó đổi qua lại giữa các khung). Cùng một bàn tay tìm ra hai lần (cổ "
           + "tay cách nhau dưới 1/3 bàn tay) chỉ giữ một.",
         en: "body = found at a body wrist (side known only if that body shows the head and a shoulder); holistic = "
-          + "Holistic's own left/right hand; mediapipe = no body, so the side is not known. label = MediaPipe's own "
-          + "left/right guess, kept for comparison, NEVER used as the side (it flips between frames). The same hand found "
+          + "Holistic's own left/right hand (also known only if the body shows the head and a shoulder); mediapipe = no body, so the side is not known. label = MediaPipe's own "
+          + "left/right guess from the hand's look, kept for comparison (tools/handedness_check.mjs), NEVER used as the side (it flips between frames). The same hand found "
           + "twice (wrists less than a third of a hand apart) is kept once.",
       },
-      "hands[].score": { vi: "độ tin cậy bàn tay 0–1 của MediaPipe (null nếu model không cho)", en: "MediaPipe's hand confidence 0–1 (null if the model gives none)" },
+      "hands[].score": {
+        vi: "xác suất MediaPipe gán cho nhãn trái/phải của chính nó (label), 0,5–1; KHÔNG phải độ tin cậy có bàn tay. null: model không cho (Holistic)",
+        en: "MediaPipe's probability for its own left/right label, 0.5–1; NOT a hand-detection confidence. null: the model gives none (Holistic)",
+      },
       "hands[].pts": { vi: "[x, y] cho mỗi điểm theo thứ tự hand21", en: "[x, y] per point in the order of hand21" },
     },
     formats: Object.fromEntries(Object.entries(SKELETONS).map(([id, f]) => [id, f.names])),

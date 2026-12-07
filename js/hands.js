@@ -68,12 +68,13 @@ export function aroundWrists(video, p, minConf) {
     (r.landmarks || []).forEach((lm, k) => { // the hand whose wrist is nearest the body's wrist
       const pts = lm.map((q) => [c.x0 + q.x * c.size, c.y0 + q.y * c.size]);
       const d = Math.hypot(pts[0][0] - c.wrist[0], pts[0][1] - c.wrist[1]);
-      if (d < bestD) { bestD = d; best = { pts, score: r.handedness?.[k]?.[0]?.score ?? null }; }
+      if (d < bestD) { bestD = d; best = { pts, label: r.handedness?.[k]?.[0]?.categoryName ?? null, score: r.handedness?.[k]?.[0]?.score ?? null }; }
     });
     // side = the body's wrist it was found at, ONLY if the body's left / right is known, else null (unknown);
-    // score = MediaPipe's confidence that this is a hand; near = how close its wrist is to the body's wrist
+    // label / score = MediaPipe's own left/right guess from the hand's look and its probability (0.5–1), kept to check
+    // it against the body (tools/handedness_check.mjs), never used as the side; near = how close its wrist is to the body's
     if (best && bestD < 0.5 * c.size) {
-      found.push({ side: known ? c.side : null, sideFrom: "body", score: best.score, pts: best.pts, near: bestD / c.size });
+      found.push({ side: known ? c.side : null, sideFrom: "body", label: best.label, score: best.score, pts: best.pts, near: bestD / c.size });
     }
   }
   return found;
@@ -88,8 +89,9 @@ const wristDist = (a, b) => Math.hypot(a.pts[0][0] - b.pts[0][0], a.pts[0][1] - 
 // The same physical hand found twice is kept once: two hands cannot have their wrists within a third of a hand of each
 // other, or lie on top of each other. It happens when the model puts both body wrists on one spot (a lone forearm),
 // so both wrists' crops catch the one hand, and when MediaPipe's two-hand search returns one hand twice.
-// Kept: the one nearest its body wrist, else the one MediaPipe is surer of. Nothing else is changed: no side is
-// invented or carried over from earlier frames.
+// Kept: the one nearest its body wrist, else the one whose left/right label MediaPipe is surer of (the only per-hand
+// certainty it gives; it is not a hand-detection confidence). Nothing else is changed: no side is invented or
+// carried over from earlier frames.
 export function dedupe(hands) {
   const order = [...hands].sort((a, b) => (a.near != null && b.near != null ? a.near - b.near : (b.score ?? 0) - (a.score ?? 0)));
   const out = [];
@@ -102,8 +104,10 @@ export function wholeFrame(video) {
   const back = square(fullCtx, video);
   const r = model.detect(fullCtx.canvas);
   // No body to say which hand it is: the side is UNKNOWN (null). MediaPipe's own handedness guess is kept in `label`
-  // for the data, never used as a side: it flips from frame to frame, and its documentation is not consistent about
-  // un-mirrored pictures.
+  // (score = its probability, 0.5–1) for the data, never used as a side: it flipped between frames in tests, and its
+  // documentation disagrees on un-mirrored pictures (old Hands: "assumes a mirrored picture, swap otherwise"; Hand
+  // Landmarker: "a mirrored picture inverts it"). Which is right on this app's raw picture is MEASURED, not assumed:
+  // tools/handedness_check.mjs compares it with the body's known side.
   return (r.landmarks || []).map((lm, k) => ({
     side: null,
     sideFrom: "mediapipe",

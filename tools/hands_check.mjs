@@ -19,7 +19,7 @@ const a = hand(500, 400, 100, { side: "L", sideFrom: "mediapipe", label: "Left",
 const aTwin = hand(503, 398, 100, { side: "R", sideFrom: "mediapipe", label: "Right", score: 0.55 }); // same hand, other label
 const b = hand(900, 420, 100, { side: "R", sideFrom: "mediapipe", label: "Right", score: 0.9 });
 let r = dedupe([a, aTwin]);
-check("cùng một tay tìm ra hai lần → giữ một (tay chắc hơn)", r.length === 1 && r[0].score === 0.62);
+check("cùng một tay tìm ra hai lần → giữ một (tay có nhãn MediaPipe chắc hơn)", r.length === 1 && r[0].score === 0.62);
 r = dedupe([a, b]);
 check("hai tay thật cách xa → giữ cả hai", r.length === 2);
 const viaL = hand(500, 400, 100, { side: "L", sideFrom: "body", score: 0.8, near: 0.30 });
