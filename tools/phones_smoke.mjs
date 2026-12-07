@@ -124,7 +124,7 @@ for (let i = 0; i < N; i++) {
   if (i === 0) await shot(phone, "phone-2-code");
   check(`điện thoại ${i + 1}: mã trả lời hiện ra, mã QR đọc lại đúng, địa chỉ đã xoá mã`, !!code && qr === code && hashGone, code ? `${code.length} ký tự` : "");
   if (i === 0) { // hold the phone's QR code up to the app's (stand-in) camera
-    await app.ev(`(async () => { const { qrcode } = await import("/vendor/qrcode-generator/qrcode.mjs"); const q = qrcode(0, "M");
+    await app.ev(`(async () => { const { qrcode } = await import(${JSON.stringify(new URL("vendor/qrcode-generator/qrcode.mjs", BASE).href)}); const q = qrcode(0, "M");
       q.addData(${JSON.stringify(code || "")}, "Byte"); q.make(); const n = q.getModuleCount(), cell = Math.floor(400 / (n + 8)), g = window.__scan.getContext("2d");
       const tick = () => { g.fillStyle = "#777"; g.fillRect(0, 0, 640, 480); g.fillStyle = "#fff"; g.fillRect(120, 40, (n + 8) * cell, (n + 8) * cell); g.fillStyle = "#000";
         for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(120 + (k + 4) * cell, 40 + (r + 4) * cell, cell, cell); };
