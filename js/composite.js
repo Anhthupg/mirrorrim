@@ -3,7 +3,9 @@
 // and adjusted as on screen) and is black while the screen is turned off. No captions: it is the player's view, as
 // in "Show to player". The canvas is never put in the page.
 const TILE_BG = "#070b12"; // as .tile in css/app.css
-const TICK_URL = new URL("./tick-worker.js", import.meta.url);
+// import.meta.resolve goes through the page's import map, so the worker is fetched at its versioned address too
+// (tools/stamp.mjs); browsers without it get the plain address.
+const TICK_URL = import.meta.resolve?.("./tick-worker.js") ?? new URL("./tick-worker.js", import.meta.url).href;
 
 // scene = {w, h, black, tiles: [{x, y, w, h, video, pose, mirror, filter}]} in CSS pixels of the stage.
 export function drawScene(ctx, sc, W, H) {

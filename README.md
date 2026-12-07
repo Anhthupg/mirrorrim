@@ -32,6 +32,8 @@ Mã của MirrorriM: **GNU AGPL-3.0** (file `LICENSE`), vì app dùng model YOLO
 
 Cần Chrome. Trang phải chạy qua `localhost`, không mở thẳng file: Chrome chặn module JS khi mở từ `file://`, còn `localhost` thì được dùng camera.
 
+Sửa file js/css xong thì chạy `node tools/stamp.mjs` trước khi commit (xem bảng công cụ: dấu phiên bản để bản đã đăng tới máy người dùng ngay).
+
 `run.sh` chạy `serve.py`: máy chủ chỉ trên máy này, báo Chrome **không lưu đệm** (để sau khi sửa app không bị ghép file cũ với file mới thành trang trắng). Nếu có lỗi, trang hiện lỗi bằng chữ đỏ ở trên cùng; `?reset=1` xoá các cài đặt đã lưu.
 
 ## Dùng
@@ -126,10 +128,10 @@ Nói thẳng những gì nó là và không là / *What it is and is not:*
 - **Riêng tư**: mã kết nối (địa chỉ trong mạng nhà, một mật khẩu dùng một lần) nằm sau dấu `#` của địa chỉ, không bao giờ gửi tới máy chủ của trang, và trang điện thoại xoá nó khỏi địa chỉ ngay khi mở.
 - Máy tính chạy bản trên ổ đĩa (`localhost`) thì trang cho điện thoại lấy từ bản đã đăng (`https://anhthuphan.com/mirrorrim/phone.html`), vì điện thoại cần https mới được dùng camera; hai bản phải cùng phiên bản mã (khác thì cả hai bên báo).
 - **Đã thử**: Chrome headless trên Mac, máy tính + 4 "điện thoại" là các cửa sổ khác của cùng Chrome, camera giả (`tools/phones_smoke.mjs`: mã đưa trước một camera đang hiện ở một góc, mã đưa trước camera ngoài màn hình, mã đọc sau 100 giây, mã dán; không điện thoại nào tự rớt).
-- **Lần thử đầu trên iPhone thật (6/12/2026, Brave)**: không nối được, vì hai lỗi, đều đã sửa: (1) máy tính chỉ đọc mã bằng một camera không có trên màn hình, trong khi người ta đưa mã trước camera mình đang thấy; (2) điện thoại tự thử nối trước, máy tính chưa đọc kịp thì điện thoại bỏ cuộc và báo "mất kết nối" (nay điện thoại chỉ chờ máy tính gọi tới). Hộp lỗi đỏ khi đó là lỗi của chính Brave (script nó chèn vào trang), nay không hiện nữa. **Chưa xác nhận lại trên điện thoại thật.**
-- Sau khi app được cập nhật, trình duyệt có thể còn giữ file JavaScript cũ tới 4 giờ (cài đặt đệm của Cloudflare trước anhthuphan.com): trên máy tính bấm Cmd+Shift+R; trên điện thoại xoá dữ liệu duyệt web của trình duyệt, hoặc mở bằng trình duyệt khác.
+- **Lần thử đầu trên iPhone thật (6/12/2026, Brave)**: không nối được, vì hai lỗi, đều đã sửa: (1) máy tính chỉ đọc mã bằng một camera không có trên màn hình, trong khi người ta đưa mã trước camera mình đang thấy; (2) điện thoại tự thử nối trước, máy tính chưa đọc kịp thì điện thoại bỏ cuộc và báo "mất kết nối" (nay điện thoại chỉ chờ máy tính gọi tới). Hộp lỗi đỏ khi đó là lỗi của chính Brave (script nó chèn vào trang), nay không hiện nữa. **Lần thử thứ hai (6/12/2026 tối) nối được**: nhật ký của người dùng ghi điện thoại là nguồn ở góc 1 ("Back Triple Camera", hình dọc 720 × 1280), nhận diện chạy, ghi được, có file đường truyền.
+- **Cập nhật tới ngay (từ khuya 6/12/2026)**: Cloudflare (trước anhthuphan.com) cho trình duyệt giữ file JavaScript 4 giờ, nên trước đây sau mỗi lần cập nhật máy người dùng vẫn chạy bản cũ (6/12: «đã có thấy đổi gì đâu?»). Nay mỗi file js/css mang dấu phiên bản theo nội dung (`tools/stamp.mjs`): file đổi thì địa chỉ đổi, trình duyệt phải tải mới. Tải lại trang (Cmd+R) là có bản mới; trang mở trong vòng 10 phút trước đó có thể cần tải lại một lần nữa. **Số bản** hiện ở cuối menu và cuối trang điện thoại, và được ghi vào nhật ký, file khung xương, file đường truyền. Điện thoại chạy bản khác máy tính thì máy tính báo bằng chữ (tải lại trang trên điện thoại rồi ghép lại).
 
-*Pick "☏ Phone over Wi-Fi…" in a view's list, scan the QR code with the phone, press "Turn the camera on", then show the phone's QR code to the computer's camera (or copy and paste it). The picture comes straight over your Wi-Fi, through no server. It is compressed, and the phone lowers size or frame rate when the network is busy: what arrives is shown on the view and written to `…_links.jsonl` while recording. Delay is only partly measurable (buffer wait and round trip), so clap once at the start for frame-exact sync. A phone view's recording is the received picture re-encoded by the computer, not the phone's original quality. Networks that isolate devices (school, hotel, café Wi-Fi) block it. Tested headless with fake cameras only, not yet with real phones.*
+*Pick "☏ Phone over Wi-Fi…" in a view's list, scan the QR code with the phone, press "Turn the camera on", then show the phone's QR code to the computer's camera (or copy and paste it). The picture comes straight over your Wi-Fi, through no server. It is compressed, and the phone lowers size or frame rate when the network is busy: what arrives is shown on the view and written to `…_links.jsonl` while recording. Delay is only partly measurable (buffer wait and round trip), so clap once at the start for frame-exact sync. A phone view's recording is the received picture re-encoded by the computer, not the phone's original quality. Networks that isolate devices (school, hotel, café Wi-Fi) block it. Tested headless with fake cameras, and on a real iPhone (6/12/2026: connected, recorded, links file written).*
 
 ## Dữ liệu ghi được / Recording output
 
@@ -211,8 +213,12 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `tools/layout_check.mjs` | Kiểm hai chiều cách xếp lưới (2 góc theo chiều dài khung, góc ghim + góc nhỏ, 2 × 2, một hàng) |
 | `tools/link_check.mjs` | Kiểm hai chiều mã kết nối (đủ giá trị, dựng lại đúng, mã cắt / khác phiên bản bị từ chối) |
 | `tools/vendor_qrcode.sh` | Lấy lại thư viện vẽ mã QR |
+| `tools/stamp.mjs` | Dấu phiên bản: viết vùng SINH RA giữa `stamp:begin` … `stamp:end` trong `index.html` và `phone.html` (mỗi file js/css `?v=` 8 ký tự sha-256 nội dung, import map, `<meta name="build">`). Chạy sau khi sửa bất kỳ file js/css nào; `--check` báo file nào chưa đóng dấu; `--self-test` tự thử hai chiều. Không phủ: file thư viện tự tải (wasm của MediaPipe, model), chỉ đổi khi vendor lại |
+| `.githooks/pre-commit` | Chặn commit khi trang chưa đóng dấu (`stamp.mjs --check`). Bật một lần cho mỗi bản sao: `git config core.hooksPath .githooks` |
 
-Kiểm: `python3 tools/no_emoji.py` · `node tools/hands_check.mjs` · `node tools/handedness_check.mjs --self-test` · `node tools/angles_check.mjs` · `node tools/link_check.mjs` · `node tools/layout_check.mjs` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` · `node tools/phones_smoke.mjs [số điện thoại 1–4] [địa chỉ]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
+Sau khi sửa file js/css: `node tools/stamp.mjs` (hook pre-commit nhắc nếu quên).
+
+Kiểm: `python3 tools/no_emoji.py` · `node tools/stamp.mjs --check` · `node tools/stamp.mjs --self-test` · `node tools/hands_check.mjs` · `node tools/handedness_check.mjs --self-test` · `node tools/angles_check.mjs` · `node tools/link_check.mjs` · `node tools/layout_check.mjs` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` · `node tools/phones_smoke.mjs [số điện thoại 1–4] [địa chỉ]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
 
 ## Còn làm tiếp
 

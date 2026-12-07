@@ -8,3 +8,8 @@ export const APP = {
   site: "https://anhthuphan.com/mirrorrim/", // where it is published: the phone page is taken from here when this copy runs from a disk (phones need https)
   oldSaveKeys: ["multicam.v1"], // the app was called MultiCam until 5/12/2026: settings saved under that name are moved over once
 };
+
+// Which build of the app this page runs: one id for the whole set of files of a deploy, written into the page by
+// tools/stamp.mjs (<meta name="build">). Shown in the menu and on the phone page, written into every saved file, and
+// compared with a phone's. null = a page without the stamp (or outside a browser): shown as unknown, never guessed.
+export const BUILD = globalThis.document?.querySelector?.('meta[name="build"]')?.content || null;

@@ -17,7 +17,7 @@ import { buildJointPicker } from "./joint-picker.js";
 import { buildPhonePair } from "./phone-pair.js";
 import { buildCaptureBox } from "./capture-box.js";
 import { layoutMini } from "./minis.js";
-import { APP } from "./brand.js";
+import { APP, BUILD } from "./brand.js";
 
 // Sections of the menu, in order: symbol + title key (plain Unicode symbols, no emoji).
 const SECTIONS = { src: "▣", layout: "▦", capture: "●", mic: "♪", pose: "⌖", angles: "∠" };
@@ -224,6 +224,7 @@ export function buildPanel(root, api) {
   const folderInfo = el("p", { class: "muted small" });
   const logBtn = el("button", { onclick: api.onExportLog });
   const sourceLink = el("a", { class: "small", href: APP.source, target: "_blank", rel: "noopener" });
+  const buildLine = el("p", { class: "muted small build" });
 
   root.append(el("aside", { class: "side" },
     el("header", { class: "brand" }, el("img", { class: "logo", src: "logo.svg", alt: APP.name }), txt("tagline", "p", { class: "tagline" })),
@@ -241,7 +242,7 @@ export function buildPanel(root, api) {
     section("angles", [], picker.el),
     el("details", { class: "guide" }, txt("zg_head", "summary"), el("ol", {}, ...SHARE_GUIDE.map((k) => txt(k, "li")))),
     el("details", { class: "guide" }, txt("keys_head", "summary"), txt("keys", "p", { class: "muted small" })),
-    el("footer", { class: "foot" }, txt("privacy", "p", { class: "muted small" }), sourceLink)),
+    el("footer", { class: "foot" }, txt("privacy", "p", { class: "muted small" }), sourceLink, buildLine)),
   railBtn); // railBtn floats over the stage while the menu is hidden
 
   let optionsKey = "";
@@ -367,6 +368,7 @@ export function buildPanel(root, api) {
     folderInfo.textContent = s.folderName ? t("folder_now", L, { name: s.folderName }) : t("folder_none", L);
     logBtn.textContent = t("export_log", L, { n: s.log.length });
     sourceLink.textContent = t("source", L, { license: APP.license, url: APP.source.replace("https://", "") });
+    buildLine.textContent = BUILD ? t("build", L, { id: BUILD }) : t("build_unknown", L);
   }
 
   setInterval(() => { if (getState().rec) update(getState()); }, 1000); // recording clock

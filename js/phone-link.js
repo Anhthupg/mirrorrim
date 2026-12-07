@@ -7,7 +7,7 @@
 // Owns the peer connections (not state: they cannot be serialized); reports through dispatch.
 import * as media from "./media.js";
 import { pack, unpack, rebuild, gathered } from "./link-code.js";
-import { APP } from "./brand.js";
+import { APP, BUILD } from "./brand.js";
 import { ms } from "./clock.js";
 import { t } from "./strings.js";
 import { allNames } from "./names.js";
@@ -34,7 +34,7 @@ export async function startPairing(i, scan = null) {
   cancelPairing();
   const pc = new RTCPeerConnection({ iceServers: [] }); // same network only: no outside server is asked for anything
   const dc = pc.createDataChannel("mirrorrim", { ordered: true });
-  const P = { i, pc, dc, tag: null, answered: false, timer: null, ua: null, cam: null };
+  const P = { i, pc, dc, tag: null, answered: false, timer: null, ua: null, cam: null, hello: false, buildSaid: false };
   pairing = P;
   say({ i, step: "making", url: null, err: "", scan });
   dc.onopen = () => { if (pairing === P) { clearTimeout(P.timer); say({ i, step: "link", err: "" }); } };
@@ -109,8 +109,14 @@ async function onMessage(P, m) {
   } else if (m.t === "cam") { // which camera of the phone, as the phone names it, and what it gives
     P.cam = { label: m.label || "", w: m.w ?? null, h: m.h ?? null, fps: m.fps ?? null, facing: m.facing ?? null };
     if (P.id) api.dispatch({ type: "sourceInfo", id: P.id, info: { label: P.cam.label, camera: P.cam } });
-  } else if (m.t === "hello") {
+  } else if (m.t === "hello") { // the phone's browser and the build its page runs (phones from before late 6/12/2026 send none)
     P.ua = String(m.ua || "").slice(0, 300);
+    P.build = typeof m.build === "string" ? m.build.slice(0, 16) : null;
+    P.hello = true;
+    if (P.id) { // it came after the picture (the order of the two is not counted on): told now
+      api.dispatch({ type: "sourceInfo", id: P.id, info: { browser: P.ua || null, build: P.build } });
+      checkBuild(P);
+    }
   } else if (m.t === "pong" && typeof m.a === "number") {
     const rtt = ms() - m.a;
     P.ping = rtt; // round trip of a message over the data channel, on this computer's clock
@@ -128,7 +134,9 @@ function arrived(P, track) {
   Object.assign(P, { id, n: count, prev: null, still: 0 });
   links.set(id, P);
   media.addExtra(id, new MediaStream([track]), () => close(id));
-  api.dispatch({ type: "addSource", id, i: P.i, source: { kind: "phone", n: count, label: P.cam?.label || "", camera: P.cam, browser: P.ua } });
+  api.dispatch({ type: "addSource", id, i: P.i, source: { kind: "phone", n: count, label: P.cam?.label || "", camera: P.cam, browser: P.ua || null, build: P.build ?? null } });
+  if (P.hello) checkBuild(P);
+  else setTimeout(() => { if (links.has(id) && !P.hello) checkBuild(P); }, 3000); // a page from before "hello" never sends one
   api.dispatch({ type: "status", id, status: { state: "opening" } });
   say(null);
   P.dc.send(JSON.stringify({ t: "view", n: P.i + 1 }));
@@ -136,6 +144,14 @@ function arrived(P, track) {
   P.pc.onconnectionstatechange = () => { if (P.pc.connectionState === "failed" && links.has(id)) lost(id, "lost"); };
   track.addEventListener("ended", () => { if (links.has(id)) lost(id, "lost"); });
   P.timer = setInterval(() => tick(P), 1000);
+}
+
+// A phone that kept an older page (browsers keep pages a while) may not speak the same way: say so plainly, once.
+function checkBuild(P) {
+  if (P.buildSaid || !BUILD || P.build === BUILD) return;
+  P.buildSaid = true;
+  const L = api.getState().lang;
+  api.dispatch({ type: "notice", text: t("phone_other_build", L, { n: P.i + 1, phone: P.build || t("build_none", L), mine: BUILD }) });
 }
 
 // No view shows this phone any more (media.reconcile): say goodbye and close.

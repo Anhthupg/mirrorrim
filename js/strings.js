@@ -353,6 +353,15 @@ export const STRINGS = {
   err_link_lost: { en: "the phone was disconnected", vi: "điện thoại đã mất kết nối" },
   phone_lost: { en: "{name} was disconnected.", vi: "{name} đã mất kết nối." },
   phone_bye: { en: "{name} was disconnected on the phone.", vi: "{name} đã ngắt từ điện thoại." },
+  phone_other_build: {
+    en: "The phone in view {n} runs another build of the app ({phone}; this computer: {mine}). Reload the page on the phone, then pair again.",
+    vi: "Điện thoại ở góc {n} chạy bản app khác ({phone}; máy này: {mine}). Tải lại trang trên điện thoại rồi ghép lại.",
+  },
+  build_none: { en: "an older one, which does not say", vi: "bản cũ, không báo số" },
+  // Bottom of the menu and of the phone page: the build this page runs (tools/stamp.mjs). Compare it with a phone's,
+  // or with the one in a saved file, to know they are the same app.
+  build: { en: "Build {id}", vi: "Bản {id}" },
+  build_unknown: { en: "Build: unknown", vi: "Bản: không rõ" },
   st_phone: { en: "{w} × {h} · {fps}/s · {mbps} Mb/s · buffer {jb} ms", vi: "{w} × {h} · {fps}/s · {mbps} Mb/s · đệm {jb} ms" },
   st_phone_still: {
     en: "no picture coming (phone screen off, or the page hidden?)",

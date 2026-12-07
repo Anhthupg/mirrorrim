@@ -8,7 +8,7 @@
 // One state object for this page, one writer (set); render() only changes texts, classes and hidden flags.
 import { el } from "./dom.js";
 import { t } from "./strings.js";
-import { APP } from "./brand.js";
+import { APP, BUILD } from "./brand.js";
 import { pack, unpack, rebuild, gathered } from "./link-code.js";
 import { qrCanvas } from "./qr.js";
 
@@ -161,6 +161,7 @@ async function onOpen() {
       making = false;
     }
   };
+  dc.send(JSON.stringify({ t: "hello", ua: navigator.userAgent, build: BUILD })); // the computer checks it runs the same build
   sender = pc.addTrack(stream.getVideoTracks()[0], stream);
   await limits();
   tell();
@@ -274,6 +275,7 @@ const keepText = el("p", { class: "small" });
 const prevBox = el("input", { type: "checkbox", onchange: () => set({ preview: prevBox.checked }) });
 const prevLabel = el("span");
 const stopBtn = el("button", { onclick: () => stop(true) });
+const buildLine = el("p", { class: "small build" });
 
 const setup = el("div", { class: "setup" },
   el("label", { class: "row" }, camLabel, camSel), el("label", { class: "row" }, qLabel, qSel), onBtn);
@@ -281,7 +283,7 @@ const codeArea = el("div", { class: "codearea" }, showText, qrBox, copyBtn, copi
 const liveArea = el("div", { class: "livearea" }, liveText, keepText, el("label", { class: "row" }, prevBox, prevLabel), stopBtn);
 document.getElementById("phone").append(
   el("header", {}, el("img", { class: "logo", src: "logo.svg", alt: APP.name }), langBtn),
-  title, forView, msg, errLine, codeArea, setup, el("div", { class: "picture" }, video), liveArea); // the code first: it is what is held up
+  title, forView, msg, errLine, codeArea, setup, el("div", { class: "picture" }, video), liveArea, buildLine); // the code first: it is what is held up
 
 let qrFor = "";
 function render() {
@@ -289,6 +291,7 @@ function render() {
   document.documentElement.lang = lang;
   langBtn.textContent = t("lang", lang);
   title.textContent = t("ph_title", lang);
+  buildLine.textContent = BUILD ? t("build", lang, { id: BUILD }) : t("build_unknown", lang);
   forView.textContent = st.view ? t("ph_for_view", lang, { n: st.view }) : "";
   forView.hidden = !st.view || ["nocode", "error"].includes(st.step);
   msg.textContent = st.step === "nocode" ? t("ph_nocode", lang) : st.step === "link" ? t("ph_waiting", lang)

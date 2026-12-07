@@ -291,3 +291,4 @@ button.sectitle .caret::before { content: "▾"; }
 button.laybtn.on svg.mini .t .n { fill: var(--cyan); }
 button.laybtn .laypic { height: 52px; display: flex; align-items: center; justify-content: center; }
 button.laybtn svg.mini { height: 100%; width: auto; max-width: 100%; } /* a tall stage (iPad upright) keeps the pictures small */
+.foot .build { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; } /* the build id (tools/stamp.mjs) */

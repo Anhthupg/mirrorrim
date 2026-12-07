@@ -16,7 +16,7 @@ import { bindKeys } from "./keys.js";
 import { activeSlots } from "./layouts.js";
 import { allNames, micNames } from "./names.js";
 import { PAGE_OPENED, ms } from "./clock.js";
-import { APP } from "./brand.js";
+import { APP, BUILD } from "./brand.js";
 import { t } from "./strings.js";
 
 // The event log document. recording = {stamp, start_call_ms, stop_call_ms, files} when saved at the end of a recording
@@ -27,6 +27,7 @@ function logDocument(recording = null) {
   const mics = micNames(s);
   return JSON.stringify({
     app: APP.name,
+    build: BUILD,
     page_opened: PAGE_OPENED,
     saved: new Date().toISOString(),
     note: "ms = milliseconds since the page opened: one clock for this log, every recorded file (start_ms, stop_ms) and the skeleton file. Wall time = page_opened + ms.",

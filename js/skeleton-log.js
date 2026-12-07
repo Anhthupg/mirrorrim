@@ -4,7 +4,7 @@
 // about 5–8 frames per second each). Research numbers are computed again after the session from the clean videos.
 import { SKELETONS, HAND21_NAMES } from "./skeletons.js";
 import { PAGE_OPENED } from "./clock.js";
-import { APP } from "./brand.js";
+import { APP, BUILD } from "./brand.js";
 import * as folder from "./folder.js";
 
 const r1 = (x) => Math.round(x * 10) / 10; // 0.1 pixel
@@ -14,6 +14,7 @@ export function header(stamp) {
   return {
     type: "header",
     app: APP.name,
+    build: BUILD, // which build of the app wrote this file (tools/stamp.mjs; the menu shows it at the bottom)
     recording: stamp,
     page_opened: PAGE_OPENED,
     raw: true,

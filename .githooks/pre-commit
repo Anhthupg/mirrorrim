@@ -1,0 +1,5 @@
+#!/bin/sh
+# Refuses a commit whose pages are not stamped for the files it changes (tools/stamp.mjs): without the stamp, browsers
+# keep running the old scripts for hours after the deploy (6/12/2026). Fix: node tools/stamp.mjs, then git add both pages.
+# Turned on per clone with:  git config core.hooksPath .githooks
+exec node tools/stamp.mjs --check

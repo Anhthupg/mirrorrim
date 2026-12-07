@@ -121,6 +121,14 @@ const setView = (i, value) => app.ev(`(() => { const s = document.querySelectorA
 //   4: pasted
 const HOW = ["view", "extra", "late", "paste"];
 const phones = [];
+// With 4 phones, phone 4 plays a page kept from an older deploy: its build id is changed as the page is parsed. The
+// computer must say so plainly (and write that phone's own build in the log).
+const appBuild = await app.ev(`document.querySelector('meta[name="build"]')?.content || null`);
+const OLD = "0ld0ld00";
+const fakeOld = N === 4 ? 3 : -1;
+const OLD_PAGE = `new MutationObserver((ms, o) => { const m = document.querySelector('meta[name="build"]');
+  if (m) { m.content = "${OLD}"; o.disconnect(); } }).observe(document, { childList: true, subtree: true });`;
+const OTHER_SAID = `(() => { const x = [...document.querySelectorAll(".side *")].find((e) => e.children.length === 0 && /bản app khác|another build/.test(e.textContent)); return x ? x.textContent : null; })()`;
 if (N >= 1) {
   await setView(3, await app.ev(`document.querySelectorAll(".slot > select")[3].options[1].value`)); // the computer's camera in view 4
   await until(app, `/×/.test(document.querySelectorAll(".slot .st")[3]?.textContent || "")`, 8000);
@@ -135,7 +143,7 @@ for (let i = 0; i < N; i++) {
   if (how === "view") check("có camera của máy này trên màn hình → không mở thêm camera nào để đọc", extra === "", extra);
   if (how === "extra") check("không góc nào là camera của máy này → đọc thêm bằng camera đầu tiên", extra !== "", extra.slice(0, 12));
   if (i === 0) await shot(app, "app-pairing");
-  const phone = await windowAt(new URL(`phone.html#${url.split("#")[1]}`, BASE).href);
+  const phone = await windowAt(new URL(`phone.html#${url.split("#")[1]}`, BASE).href, i === fakeOld ? OLD_PAGE : "");
   await phone.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); // an iPhone-sized screen
   await sleep(1200);
   if (i === 0) await shot(phone, "phone-1-start");
@@ -158,6 +166,11 @@ for (let i = 0; i < N; i++) {
   await putDown();
   const wordsHow = { view: "mã đưa trước camera đang hiện ở một góc", extra: "mã đưa trước camera ngoài màn hình", late: "mã đọc sau 100 giây, dán", paste: "mã dán" }[how];
   check(`góc ${i + 1}: hình điện thoại tới (${wordsHow})`, !!live, live || `không tới · ${await app.ev(`JSON.stringify({ pair: document.querySelector(".pair")?.hidden ? "ẩn" : document.querySelector(".pair .pairst")?.textContent, sel: [...document.querySelectorAll(".slot > select")].map((x) => x.value), st: [...document.querySelectorAll(".slot .st")].map((x) => x.textContent) })`)}`);
+  if (i === 0) check("điện thoại cùng bản với máy tính → không cảnh báo", !(await app.ev(OTHER_SAID)));
+  if (i === fakeOld) {
+    const said = await until(app, OTHER_SAID, 5000);
+    check("điện thoại chạy bản cũ → máy tính báo, nêu cả hai số bản", !!said && said.includes(OLD) && said.includes(appBuild), said || "không báo");
+  }
   const phLive = await until(phone, `(() => { const x = document.querySelector(".live"); return x && x.textContent ? x.textContent : null; })()`, 8000);
   check(`điện thoại ${i + 1}: báo đang gửi (số thật của trình duyệt)`, !!phLive, phLive || "");
   if (i === 0) await shot(phone, "phone-3-live");
@@ -193,6 +206,13 @@ const L = log ? JSON.parse(log.text) : null;
 const phoneSources = (L?.sources || []).filter((x) => x.kind === "phone");
 check("nhật ký: điện thoại là nguồn, có tên camera của nó", phoneSources.length === phones.length && phoneSources.every((x) => "label" in x),
   phoneSources.map((x) => `${x.name} (${x.label || "?"})`).join(", "));
+// each phone shows which build its page runs and the log writes each phone's own build and browser
+const phBuild = await phones[0].ev(`document.querySelector(".build")?.textContent || ""`);
+check("điện thoại hiện số bản; nhật ký ghi số bản + trình duyệt của từng điện thoại", !!appBuild && phBuild.includes(appBuild)
+  && phoneSources.every((x, k) => x.build === (k === fakeOld ? OLD : appBuild) && /Mozilla/.test(x.browser || "")),
+  `máy tính ${appBuild} · ${phoneSources.map((x) => x.build).join(", ")}${phoneSources.filter((x, k) => x.build !== (k === fakeOld ? OLD : appBuild)).map((x) => " · sai: " + JSON.stringify(x)).join("")}`);
+const lateHello = (L?.entries || []).filter((e) => e.type === "sourceInfo" && e.info && "build" in e.info).length;
+if (lateHello) console.log(`      (ghi chú: ${lateHello} điện thoại báo "hello" SAU khi hình tới; vẫn ghi đủ nhờ sourceInfo)`);
 const drops = (L?.entries || []).filter((e) => e.type === "dropSource").map((e) => `${e.reason || "?"} @${e.ms} ms`);
 check("không điện thoại nào tự rớt trong lúc chạy", drops.length === 0, drops.join(", "));
 check("nhật ký: mỗi file có start_ms / stop_ms", !!L?.recording?.files?.length && L.recording.files.filter((f) => f.kind === "view").every((f) => f.start_ms != null && f.stop_ms != null));

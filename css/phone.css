@@ -38,3 +38,4 @@ button.primary { background: var(--cyan); color: var(--cyan-ink); border-color: 
 .lang { min-height: 40px; padding: 8px 12px; }
 .boot-error { background: #5a1d1d; color: #fff; padding: 12px; border-radius: var(--r); }
 .boot-error .lines { margin-top: 6px; font: 12px/1.4 Menlo, monospace; }
+.build { margin-top: 24px; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; } /* the build id (tools/stamp.mjs) */

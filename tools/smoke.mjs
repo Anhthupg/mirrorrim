@@ -115,19 +115,34 @@ check("file tiếng riêng", audio.length === 1, probe && audio[0] ? probe(audio
 const screen = has(/_screen\.webm$/);
 check("video cả màn hình (hình + tiếng)", screen.length === 1 && (!probe || /video.*audio|audio.*video/.test(probe(screen[0]))), probe && screen[0] ? probe(screen[0]) : "");
 const sk = has(/_skeleton\.jsonl$/);
+let skBuild, logBuild;
 if (sk.length) {
   const lines = readFileSync(join(OUT, sk[0]), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const per = new Set(lines.slice(1).map((l) => l.view));
+  skBuild = lines[0].build;
   check("file khung xương", lines[0].type === "header" && lines[0].raw === true && per.size === N, `${lines.length - 1} dòng, ${per.size} góc`);
 } else check("file khung xương", false, "không có");
 const log = has(/_log\.json$/);
 if (log.length) {
   const L = JSON.parse(readFileSync(join(OUT, log[0]), "utf8"));
+  logBuild = L.build;
   const f = L.recording?.files || [];
   check("nhật ký + giờ từng file", f.length >= N + 2 && f.filter((x) => x.kind !== "skeleton").every((x) => x.start_ms > 0 && x.stop_ms > x.start_ms), `${f.length} file`);
 } else check("nhật ký", false, "không có");
 check("ảnh chụp", has(/_snap_view\d_.*\.png$/).length === N && has(/_snap_screen\.png$/).length === 1);
 const bad = logs.filter((l) => !LIB.test(l));
+// Every script and stylesheet was fetched at its versioned address (tools/stamp.mjs), dynamic imports and the worker
+// included, so a deploy reaches browsers at once; the menu shows the page's build id.
+const ver = await ev(`(() => { const own = performance.getEntriesByType("resource").map((e) => e.name)
+  .filter((n) => /\\/(js|css|vendor)\\/[^?#]*\\.(m?js|css)(\\?|$)/.test(n));
+  return { build: document.querySelector('meta[name="build"]')?.content || null, n: own.length,
+    bare: own.filter((n) => !/\\?v=[0-9a-f]{8}$/.test(n)), foot: document.querySelector(".foot .build")?.textContent || "" }; })()`);
+// Files a vendored library loads by itself (MediaPipe's wasm loader) are outside the stamp: named here, not hidden.
+const libSelf = ver.bare.filter((n) => /\/vendor\/[^/]+\/wasm\//.test(n));
+const bare = ver.bare.filter((n) => !libSelf.includes(n));
+check("mọi file js/css tải bằng địa chỉ có dấu phiên bản; menu hiện số bản", !!ver.build && ver.n > 20 && !bare.length && ver.foot.includes(ver.build),
+  `${ver.n} file, bản ${ver.build}${bare.length ? " · thiếu dấu: " + bare.join(", ") : ""}${libSelf.length ? " · thư viện tự tải (ngoài dấu, chỉ đổi khi vendor lại): " + libSelf.map((n) => n.split("/").pop()).join(", ") : ""}`);
+check("số bản ghi trong nhật ký và file khung xương", !!ver.build && logBuild === ver.build && skBuild === ver.build, `${logBuild} / ${skBuild}`);
 check("console sạch", !bad.length, bad.join(" ; "));
 console.log(`\nFile ở: ${OUT}`);
 done(results.every(Boolean) ? 0 : 1);

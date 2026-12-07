@@ -2,13 +2,14 @@
 // browser's own counters (phone-link.js). A phone's video comes over a network: when the Wi-Fi is busy the phone
 // sends a smaller picture or fewer frames by itself, and frames arrive later. That is data, written down, not hidden.
 // Line 1 = this header (vi + en); every other line = one phone, one second.
-import { APP } from "./brand.js";
+import { APP, BUILD } from "./brand.js";
 import { PAGE_OPENED } from "./clock.js";
 
 export function header(stamp) {
   return {
     type: "header",
     app: APP.name,
+    build: BUILD, // which build of the app wrote this file (tools/stamp.mjs; the menu shows it at the bottom)
     recording: stamp,
     page_opened: PAGE_OPENED,
     note: {
