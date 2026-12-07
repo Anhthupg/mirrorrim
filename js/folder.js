@@ -17,9 +17,11 @@ export function folder() {
 // "2026-12-06T18-10-02-123Z": one stamp names every file of one recording or one snapshot.
 export const stamp = () => new Date().toISOString().replace(/[:.]/g, "-");
 
-// File name = app_stamp_part_part.ext. A camera or microphone name is made safe for file systems and kept to
-// 40 characters (file names have length limits); the full name is always in the event log's file list.
-const clean = (s) => String(s).replace(/[^\w.-]+/g, "_").slice(0, 40);
+// File name = app_stamp_part_part.ext. A camera or microphone name is made safe for file systems (Vietnamese letters
+// without their marks: "Điện thoại 2" → "Dien_thoai_2"; other signs → "_") and kept to 40 characters (file names have
+// length limits); the full name is always in the event log's file list.
+const clean = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D")
+  .replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
 export const fileName = (st, parts, ext) => [APP.slug, st, ...parts.map(clean)].join("_") + "." + ext;
 
 // If the folder was deleted or moved since it was chosen, the next save asks for a folder again.

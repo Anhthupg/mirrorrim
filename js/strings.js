@@ -2,8 +2,8 @@
 // A new label = a new key here; components only call t(key, lang). No emoji (plain Unicode only).
 export const STRINGS = {
   privacy: {
-    en: "Video and sound stay on this computer: nothing is uploaded. Recordings go only to the folder you choose.",
-    vi: "Hình và tiếng chỉ ở trên máy này, không gửi đi đâu. Bản ghi chỉ lưu vào thư mục bạn chọn.",
+    en: "Video and sound stay on this computer: nothing is uploaded. A phone used as a camera sends its picture straight to this computer over your Wi-Fi, through no server. Recordings go only to the folder you choose.",
+    vi: "Hình và tiếng chỉ ở trên máy này, không gửi lên mạng. Điện thoại dùng làm camera gửi hình thẳng tới máy này qua Wi-Fi của bạn, không qua máy chủ nào. Bản ghi chỉ lưu vào thư mục bạn chọn.",
   },
   source: { en: "Open source ({license}): {url}", vi: "Mã nguồn mở ({license}): {url}" },
   tagline: { en: "camera as augmented mirror · see yourself from up to four angles", vi: "camera làm gương tăng cường · xem mình từ tối đa bốn góc" },
@@ -294,6 +294,92 @@ export const STRINGS = {
     en: "Keys: 1–4 enlarge a view · G F S R layout · B screen on/off · M mirror · Y detection · D model · T hands · A joint angles · H menu · P show to player · Esc back",
     vi: "Phím: 1–4 phóng to một góc · G F S R bố cục · B bật/tắt màn hình · M lật gương · Y nhận diện · D model · T bàn tay · A số đo góc · H menu · P chiếu cho người chơi · Esc quay lại",
   },
+  // ---- phones as cameras (phone-link.js, phone-pair.js on the computer; phone.js on the phone) ----
+  phone_pick: { en: "☏ Phone over Wi-Fi…", vi: "☏ Điện thoại qua Wi-Fi…" }, // option in each view's list
+  phone_n: { en: "Phone", vi: "Điện thoại" },
+  pair_head: { en: "Connect a phone to view {n}", vi: "Nối điện thoại vào góc {n}" },
+  pair_s1: { en: "The phone and this computer on the same Wi-Fi.", vi: "Điện thoại và máy này cùng một Wi-Fi." },
+  pair_s2: {
+    en: "Scan this code with the phone’s camera, open the page it shows, press “Turn the camera on”.",
+    vi: "Dùng camera của điện thoại quét mã này, mở trang hiện ra, bấm “Bật camera”.",
+  },
+  pair_s3: {
+    en: "The phone then shows a code: hold it up to this computer’s camera (20–40 cm away), or press “Copy code” on the phone and paste it below.",
+    vi: "Điện thoại sẽ hiện một mã: đưa nó trước camera của máy này (cách 20–40 cm), hoặc bấm “Chép mã” trên điện thoại rồi dán vào ô dưới.",
+  },
+  pair_making: { en: "Making the code…", vi: "Đang tạo mã…" },
+  pair_wait: { en: "Waiting for the phone’s code…", vi: "Đang chờ mã của điện thoại…" },
+  pair_connecting: { en: "Connecting…", vi: "Đang nối…" },
+  pair_link: { en: "Connected: waiting for the phone’s picture…", vi: "Đã nối: đang chờ hình từ điện thoại…" },
+  pair_scan_with: { en: "Read the phone’s code with:", vi: "Đọc mã của điện thoại bằng:" },
+  pair_scan_off: { en: "(do not read)", vi: "(không đọc)" },
+  pair_scan_none: {
+    en: "This Chrome cannot read QR codes from a camera: use “Copy code” on the phone and paste it here.",
+    vi: "Chrome này không đọc được mã QR từ camera: bấm “Chép mã” trên điện thoại rồi dán vào đây.",
+  },
+  pair_paste: { en: "or paste the phone’s code here", vi: "hoặc dán mã của điện thoại vào đây" },
+  pair_use: { en: "Use this code", vi: "Dùng mã này" },
+  pair_cancel: { en: "Cancel", vi: "Huỷ" },
+  pair_retry: { en: "Make a new code", vi: "Tạo mã mới" },
+  pair_copy_link: { en: "Copy the phone page’s address", vi: "Chép địa chỉ trang cho điện thoại" },
+  pair_copied: { en: "Copied.", vi: "Đã chép." },
+  pair_net: {
+    en: "If it does not connect: some networks stop devices from talking to each other (school, hotel and café Wi-Fi often do). Use a home Wi-Fi, a router of your own, or a phone’s hotspot.",
+    vi: "Nếu không nối được: có mạng chặn các máy nói chuyện với nhau (Wi-Fi trường học, khách sạn, quán hay chặn). Dùng Wi-Fi nhà, một router riêng, hoặc điểm phát của điện thoại.",
+  },
+  pair_local: {
+    en: "This computer opened MirrorriM from its own disk: the phone page comes from {url} (same app, published).",
+    vi: "Máy này mở MirrorriM từ ổ đĩa của nó: trang cho điện thoại lấy từ {url} (cùng app, bản đã đăng).",
+  },
+  err_link_code: { en: "this is not a whole MirrorriM code (cut off, or another code)", vi: "mã không đúng (bị cắt, hoặc không phải mã của MirrorriM)" },
+  err_link_version: {
+    en: "the phone page and this page are different versions: reload both (here Cmd+Shift+R), then scan the new code",
+    vi: "trang điện thoại và trang này khác phiên bản: tải lại cả hai (ở đây Cmd+Shift+R) rồi quét mã mới",
+  },
+  err_link_other: { en: "this code answers another (older) QR code: scan the one shown now", vi: "mã này trả lời một mã QR khác (cũ): quét mã đang hiện" },
+  err_link_timeout: { en: "no connection after 15 seconds (see the note on networks below)", vi: "15 giây vẫn chưa nối được (xem ghi chú về mạng ở dưới)" },
+  err_link_sdp: { en: "the browser gave no network address to connect with", vi: "trình duyệt không cho địa chỉ mạng để nối" },
+  err_link_lost: { en: "the phone was disconnected", vi: "điện thoại đã mất kết nối" },
+  phone_lost: { en: "{name} was disconnected.", vi: "{name} đã mất kết nối." },
+  phone_bye: { en: "{name} was disconnected on the phone.", vi: "{name} đã ngắt từ điện thoại." },
+  st_phone: { en: "{w} × {h} · {fps}/s · {mbps} Mb/s · buffer {jb} ms", vi: "{w} × {h} · {fps}/s · {mbps} Mb/s · đệm {jb} ms" },
+  st_phone_still: {
+    en: "no picture coming (phone screen off, or the page hidden?)",
+    vi: "không có hình tới (màn hình điện thoại tắt, hay trang bị ẩn?)",
+  },
+  // the phone's own page (phone.html)
+  ph_title: { en: "MirrorriM · phone as a camera", vi: "MirrorriM · điện thoại làm camera" },
+  ph_nocode: {
+    en: "Open this page by scanning the QR code on the computer (MirrorriM → a view’s list → “☏ Phone over Wi-Fi…”).",
+    vi: "Mở trang này bằng cách quét mã QR trên máy tính (MirrorriM → danh sách của một góc → “☏ Điện thoại qua Wi-Fi…”).",
+  },
+  ph_for_view: { en: "Camera for view {n}", vi: "Camera cho góc {n}" },
+  ph_cam: { en: "Camera", vi: "Camera" },
+  ph_quality: { en: "Quality", vi: "Chất lượng" },
+  ph_on: { en: "Turn the camera on", vi: "Bật camera" },
+  ph_show: {
+    en: "Hold this screen up to the computer’s camera (20–40 cm away). Or:",
+    vi: "Đưa màn hình này trước camera của máy tính (cách 20–40 cm). Hoặc:",
+  },
+  ph_copy: { en: "Copy code", vi: "Chép mã" },
+  ph_copied: {
+    en: "Copied. On the computer, paste it into the code box. (iPhone + Mac with the same Apple ID: paste straight on the Mac.)",
+    vi: "Đã chép. Trên máy tính, dán vào ô mã. (iPhone và Mac cùng Apple ID: dán thẳng trên Mac.)",
+  },
+  ph_waiting: { en: "Waiting for the computer…", vi: "Đang chờ máy tính…" },
+  ph_live: { en: "Sending to view {n} · {w} × {h} · {fps} frames/s", vi: "Đang gửi tới góc {n} · {w} × {h} · {fps} khung/giây" },
+  ph_keep: {
+    en: "Keep this page open and the screen on: locking the phone or switching apps stops the picture.",
+    vi: "Giữ trang này mở và màn hình sáng: khoá máy hay chuyển app là hình dừng.",
+  },
+  ph_preview: { en: "Show the picture here", vi: "Hiện hình ở đây" },
+  ph_stop: { en: "Disconnect", vi: "Ngắt" },
+  ph_stopped: { en: "Disconnected. To connect again, scan a new code on the computer.", vi: "Đã ngắt. Muốn nối lại: quét mã mới trên máy tính." },
+  ph_lost: { en: "The connection to the computer was lost. Scan a new code on the computer.", vi: "Mất kết nối với máy tính. Quét mã mới trên máy tính." },
+  ph_err: { en: "Error: {why}", vi: "Lỗi: {why}" },
+  ph_err_cam: { en: "the camera could not be opened ({name})", vi: "không mở được camera ({name})" },
+  ph_q_720: { en: "1280 × 720 (lighter, cooler phone)", vi: "1280 × 720 (nhẹ, máy đỡ nóng)" },
+  ph_q_1080: { en: "1920 × 1080 (sharper, needs strong Wi-Fi)", vi: "1920 × 1080 (nét hơn, cần Wi-Fi mạnh)" },
 };
 
 // The Zoom / Meet guide, in order (panel.js builds one list item per key).

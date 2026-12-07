@@ -10,7 +10,7 @@ Dựng cho nghiên cứu *Seeing Strain*, nhưng ai có vài webcam ở nhà cũ
 
 **Dùng ngay / Use it:** https://anhthuphan.com/mirrorrim/ (Chrome trên máy tính; hình và tiếng chỉ ở trên máy bạn, không gửi đi đâu).
 
-**In English.** MirrorriM turns up to four wired cameras into one live, multi-angle mirror on a laptop or TV, so a musician can see themselves play from angles a wall mirror cannot show (side, back, above). It can share a screen or window into a view, draw a live skeleton (YOLO11 body + MediaPipe hands, or MediaPipe Holistic) in a choice of colour sets, show joint angles in degrees (chosen by clicking joints on a body and a hand drawing; 2D, as each camera sees them), adjust each picture, take snapshots, and record on one clock: each chosen view as a clean video, the microphone as its own sound file, optionally the whole screen as seen (with the skeleton and the sound), a raw skeleton file (JSON Lines) and an event log. An in-app guide explains how to share it on Zoom or Google Meet. Everything runs in the browser: video and sound never leave the computer. Built for the *Seeing Strain* study of musicians' movement; free to use at home. The name reads the same both ways, like a mirror.
+**In English.** MirrorriM turns up to four wired cameras into one live, multi-angle mirror on a laptop or TV, so a musician can see themselves play from angles a wall mirror cannot show (side, back, above). It can use phones as wireless cameras (up to four, one per view: the phone scans a QR code, its picture comes straight over the Wi-Fi, no server), share a screen or window into a view, draw a live skeleton (YOLO11 body + MediaPipe hands, or MediaPipe Holistic) in a choice of colour sets, show joint angles in degrees (chosen by clicking joints on a body and a hand drawing; 2D, as each camera sees them), adjust each picture, take snapshots, and record on one clock: each chosen view as a clean video, the microphone as its own sound file, optionally the whole screen as seen (with the skeleton and the sound), a raw skeleton file (JSON Lines) and an event log. An in-app guide explains how to share it on Zoom or Google Meet. Everything runs in the browser: video and sound never leave the computer (a phone's picture goes only from the phone to the computer, over your own network). Built for the *Seeing Strain* study of musicians' movement; free to use at home. The name reads the same both ways, like a mirror.
 
 ## Giấy phép / License
 
@@ -22,6 +22,7 @@ Mã của MirrorriM: **GNU AGPL-3.0** (file `LICENSE`), vì app dùng model YOLO
 | `models/yolo11n-pose.onnx` (Ultralytics YOLO11, xuất bằng `tools/export_model.py`) | AGPL-3.0 |
 | `vendor/onnxruntime-web/` (Microsoft ONNX Runtime Web) | MIT (`vendor/onnxruntime-web/LICENSE`) |
 | `vendor/mediapipe/`, `models/hand_landmarker.task`, `models/holistic_landmarker.task` (Google MediaPipe) | Apache-2.0 (`vendor/mediapipe/LICENSE`) |
+| `vendor/qrcode-generator/` (Kazuhiko Arase, vẽ mã QR / draws QR codes) | MIT (`vendor/qrcode-generator/LICENSE`) |
 
 ## Chạy
 
@@ -93,6 +94,29 @@ Camera nào mở không được: app thử 3 lần (mở lần lượt từng c
 - Điền vào một góc số nhỏ hơn thì các góc sau dịch xuống một ô (ví dụ đang dùng Góc 1, 2, 4 thì Góc 4 nằm ô thứ ba; thêm Góc 3 thì Góc 4 dời sang ô thứ tư).
 - Rút một webcam đang dùng: ô của nó **giữ nguyên chỗ** (màn hình đen, ghi "không thấy (đã rút?)"), các góc khác không xê dịch. Cắm lại thì hình tự về.
 
+## Điện thoại làm camera / Phones as cameras
+
+Mỗi góc có thể là một điện thoại (tối đa 4, như camera). Điện thoại gửi hình **thẳng tới máy này qua Wi-Fi** (WebRTC), không qua máy chủ nào, không cài app: chỉ cần trình duyệt của điện thoại (Safari trên iPhone, Chrome trên Android).
+
+1. Điện thoại và máy tính **cùng một Wi-Fi**.
+2. Trong danh sách nguồn của một góc chọn **"☏ Điện thoại qua Wi-Fi…"**: thẻ của góc hiện một mã QR.
+3. Mở camera của điện thoại, quét mã, mở trang hiện ra, bấm **Bật camera** (cho phép camera).
+4. Điện thoại hiện mã QR của nó: **đưa trước camera của máy tính** (cách 20–40 cm; ô "Đọc mã bằng" chọn camera nào đọc), hoặc bấm **Chép mã** trên điện thoại rồi dán vào ô mã trên máy tính (iPhone và Mac cùng Apple ID: chép bên này, dán bên kia).
+5. Góc hiện hình điện thoại, tên "☏ Điện thoại 1"…; nhận diện, ghi, chụp, lật gương dùng như camera. Trên điện thoại chọn được camera (sau, trước, góc rộng) và chất lượng (1280 × 720 hay 1920 × 1080), đổi lúc đang gửi cũng được.
+6. Ngắt: nút **Ngắt** trên điện thoại, hoặc chọn nguồn khác / "(không dùng)" cho góc đó trên máy tính. Hai bên đều báo.
+
+Nói thẳng những gì nó là và không là / *What it is and is not:*
+- **Hình đi qua mạng nên bị nén**, và khi Wi-Fi bận điện thoại tự hạ kích thước hay số khung/giây. App không giấu: thẻ của góc ghi số thật đang tới (`1280 × 720 · 30/s · 4.1 Mb/s · đệm 40 ms`), và khi ghi có **file đường truyền** `…_links.jsonl` (mỗi điện thoại mỗi giây: kích thước, khung/giây, khung bỏ, số lần đứng hình, kbps, thời gian chờ trong bộ đệm, thời gian đi-về).
+- **Độ trễ chỉ đo được một phần**: thời gian chờ trong bộ đệm và thời gian đi-về của mạng thì có; thời gian quay, nén và đi một chiều thì trình duyệt không cho biết. Vì vậy hình điện thoại **trễ hơn tiếng micro một khoảng chưa biết chính xác**. Cần khớp từng khung thì vỗ tay một cái lúc bắt đầu (thấy ở mọi góc, nghe ở micro) rồi khớp sau buổi.
+- **Video góc điện thoại trong bản ghi là hình ĐÃ TỚI máy tính, được máy tính nén lại lần nữa** (VP9), không phải chất lượng gốc của điện thoại. Cho số liệu nghiên cứu cần chất lượng gốc thì xem "Còn làm tiếp".
+- **Mạng chặn**: Wi-Fi trường học, khách sạn, quán hay chặn các máy nói chuyện với nhau; khi đó 15 giây vẫn không nối được và app nói vậy. Dùng Wi-Fi nhà, một router riêng, hoặc điểm phát của điện thoại. App không dùng máy chủ chuyển tiếp (nếu dùng thì hình sẽ đi qua máy chủ người khác).
+- Giữ trang điện thoại mở và màn hình sáng (app xin giữ màn hình sáng; khoá máy hay chuyển app là hình dừng, thẻ của góc báo "không có hình tới").
+- **Riêng tư**: mã kết nối (địa chỉ trong mạng nhà, một mật khẩu dùng một lần) nằm sau dấu `#` của địa chỉ, không bao giờ gửi tới máy chủ của trang, và trang điện thoại xoá nó khỏi địa chỉ ngay khi mở.
+- Máy tính chạy bản trên ổ đĩa (`localhost`) thì trang cho điện thoại lấy từ bản đã đăng (`https://anhthuphan.com/mirrorrim/phone.html`), vì điện thoại cần https mới được dùng camera; hai bản phải cùng phiên bản mã (khác thì cả hai bên báo).
+- **Đã thử**: Chrome headless trên Mac, máy tính + 4 "điện thoại" là các cửa sổ khác của cùng Chrome, camera giả (`tools/phones_smoke.mjs`, cả đường máy tính đọc mã QR bằng camera). **Chưa thử với điện thoại thật và Wi-Fi thật.**
+
+*Pick "☏ Phone over Wi-Fi…" in a view's list, scan the QR code with the phone, press "Turn the camera on", then show the phone's QR code to the computer's camera (or copy and paste it). The picture comes straight over your Wi-Fi, through no server. It is compressed, and the phone lowers size or frame rate when the network is busy: what arrives is shown on the view and written to `…_links.jsonl` while recording. Delay is only partly measurable (buffer wait and round trip), so clap once at the start for frame-exact sync. A phone view's recording is the received picture re-encoded by the computer, not the phone's original quality. Networks that isolate devices (school, hotel, café Wi-Fi) block it. Tested headless with fake cameras only, not yet with real phones.*
+
 ## Dữ liệu ghi được / Recording output
 
 Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` và nằm cùng thư mục. / *Every file of one recording shares the stamp `mirrorrim_<time>_…` and the folder.*
@@ -103,6 +127,7 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `…_audio_<micro>.webm` | Tiếng micro (Opus 192 kbps), xử lý giọng nói của trình duyệt tắt | Microphone (Opus 192 kbps), browser speech processing off |
 | `…_screen.webm` | Lưới như đang thấy (VP9, tối đa 1920 × 1080, ~30 khung/giây) + tiếng | The grid as seen (VP9, at most 1920 × 1080, ~30 fps) + sound |
 | `…_skeleton.jsonl` | Khung xương **thô**, mỗi khung đã nhận diện một dòng | **Raw** skeletons, one line per detected frame |
+| `…_links.jsonl` | Có điện thoại: mỗi điện thoại mỗi giây, hình đã tới ra sao (kích thước, khung/giây, khung bỏ, kbps, chờ bộ đệm, đi-về); dòng 1 giải thích trường | With phones: how each phone's picture arrived, once a second; line 1 explains the fields |
 | `…_log.json` | Nhật ký thao tác + `recording.files` (start_ms, stop_ms từng file) | Event log + `recording.files` (each file's start_ms, stop_ms) |
 | `…_snap_view1_<camera>.png`, `…_snap_screen.png` | Ảnh chụp (gốc từng góc; cả màn hình) | Snapshots (each view's own picture; the whole screen) |
 
@@ -136,7 +161,14 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `js/dom.js` | Hàm dựng phần tử và thanh trượt dùng chung (kéo = xem trước, không ghi nhật ký; thả = ghi) |
 | `js/boot-guard.js` | Có lỗi thì hiện chữ đỏ trên trang thay vì trang trắng; `?reset=1` xoá cài đặt đã lưu |
 | `serve.py` | Máy chủ trên máy, không cho Chrome lưu đệm |
-| `js/names.js` | Tên hiển thị (đánh số khi trùng tên; ⧉ cho màn hình chia sẻ), tính ra từ state |
+| `js/names.js` | Tên hiển thị (đánh số khi trùng tên; ⧉ màn hình chia sẻ, ☏ điện thoại), tính ra từ state |
+| `js/sources.js` | Registry nguồn không phải camera cắm vào máy: màn hình chia sẻ, điện thoại (tiền tố mã, lật gương hay không, tên) |
+| `js/link-code.js` | Mã kết nối ngắn (gói / mở / dựng lại phần mô tả kênh dữ liệu), thuần, kiểm bằng `tools/link_check.mjs` |
+| `js/phone-link.js` | Máy tính: ghép điện thoại, kênh dữ liệu, nhận video (H.264 trước), số đo đường truyền mỗi giây |
+| `js/phone-pair.js` | Khung "Nối điện thoại" trong thẻ của góc (mã QR, các bước, đọc mã bằng camera hoặc dán, lỗi bằng chữ) |
+| `js/qr.js`, `js/qr-scan.js` | Vẽ mã QR (thư viện qrcode-generator); đọc mã QR bằng camera (BarcodeDetector có sẵn trong Chrome) |
+| `js/links-log.js` | Phần đầu file đường truyền (giải thích trường, vi + en) |
+| `phone.html`, `js/phone.js`, `css/phone.css` | Trang của điện thoại: nhận mã, bật camera, hiện mã trả lời, gửi hình, báo số thật đang gửi |
 | `js/controls.js` | Registry chỉnh hình: chỉnh trên camera và chỉnh hiển thị |
 | `js/pose.js` | Vòng chạy nhận diện chung: chia lượt các góc, gọi model đang chọn, báo tốc độ |
 | `js/detectors.js` | Registry model (YOLO11 + bàn tay, MediaPipe Holistic); thêm model = thêm một file `det-*.js` + một dòng |
@@ -157,10 +189,17 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `tools/handedness_check.mjs` | Đo nhãn trái/phải của MediaPipe đúng bao nhiêu so với bên biết chắc từ thân, theo từng mức `score`, có khoảng 95%; `--self-test` tự thử hai chiều |
 | `tools/hands_check.mjs` | Kiểm hai chiều phần gộp bàn tay bị tìm ra hai lần, và không có gì bịa bên từ khung trước; chạy bằng Node, không cần trình duyệt |
 | `tools/smoke.mjs` | Test khói trong Chrome headless với camera và micro GIẢ: ghi, chụp, kiểm từng file, console sạch (ĐẠT / TRƯỢT) |
+| `tools/phones_smoke.mjs` | Test điện thoại làm camera: máy tính + tối đa 4 cửa sổ điện thoại (camera giả), đọc lại cả hai mã QR, một điện thoại nối bằng đường đọc mã bằng camera, ghi, ngắt hai chiều, console sạch; `SHOTS=<thư mục>` lưu ảnh màn hình |
+| `tools/link_check.mjs` | Kiểm hai chiều mã kết nối (đủ giá trị, dựng lại đúng, mã cắt / khác phiên bản bị từ chối) |
+| `tools/vendor_qrcode.sh` | Lấy lại thư viện vẽ mã QR |
 
-Kiểm: `python3 tools/no_emoji.py` · `node tools/hands_check.mjs` · `node tools/handedness_check.mjs --self-test` · `node tools/angles_check.mjs` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
+Kiểm: `python3 tools/no_emoji.py` · `node tools/hands_check.mjs` · `node tools/handedness_check.mjs --self-test` · `node tools/angles_check.mjs` · `node tools/link_check.mjs` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` · `node tools/phones_smoke.mjs [số điện thoại 1–4] [địa chỉ]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
 
 ## Còn làm tiếp
+
+- Điện thoại thật: thử 1 rồi 4 điện thoại trên Wi-Fi thật (đo khung/giây, độ trễ bộ đệm, máy có nóng không sau 30 phút).
+- Điện thoại tự ghi hình gốc chất lượng đầy đủ trong lúc gửi hình xem trực tiếp, rồi gửi file sang máy tính sau buổi qua cùng kênh dữ liệu (kèm độ lệch đồng hồ đo được), để số liệu nghiên cứu không phụ thuộc Wi-Fi.
+- Chỉnh camera điện thoại từ máy tính (khoá nét, khoá sáng, zoom) khi điện thoại gắn chỗ khó với.
 
 - Cửa sổ riêng cho TV, để bảng điều khiển vẫn nằm trên laptop.
 - Tính lại khung xương từ video sạch sau buổi (đủ khung/giây, mọi góc), cùng định dạng với file thô.

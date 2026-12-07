@@ -11,16 +11,22 @@ import { DETECTORS } from "./detectors.js";
 import { PALETTES } from "./palettes.js";
 import { meter } from "./meter.js";
 import { buildJointPicker } from "./joint-picker.js";
+import { buildPhonePair } from "./phone-pair.js";
 import { APP } from "./brand.js";
 
 const SHARE_PICK = "pick:share"; // list entry that asks Chrome for a screen/window instead of naming a camera
+const PHONE_PICK = "pick:phone"; // list entry that starts connecting a phone to this view (phone-link.js)
 
 // What the small status line of a view says (pure).
 function statusText(s, id, L) {
   if (!id) return ["", ""];
-  if (!s.devices.some((d) => d.id === id) && !s.shares[id]) return [t("missing", L), "error"];
+  if (!s.devices.some((d) => d.id === id) && !s.extras[id]) return [t("missing", L), "error"];
   const st = s.status[id];
   if (!st) return ["", ""];
+  if (st.state === "live" && st.still) return [t("st_phone_still", L), "error"]; // a phone sending no picture
+  if (st.state === "live" && st.kbps != null) { // a phone: what arrives over the network
+    return [t("st_phone", L, { w: st.w, h: st.h, fps: st.fps, mbps: (st.kbps / 1000).toFixed(1), jb: st.jb ?? "?" }), "live"];
+  }
   if (st.state === "live") return [`${st.w} × ${st.h} · ${st.fps}/s`, "live"];
   if (st.state === "opening") return [t("opening", L) + (st.attempt ? ` (${t("attempt", L, { n: st.attempt })})` : ""), "opening"];
   return [`${t("error", L)}: ${errText(st.name, L)}`, "error"];
@@ -89,9 +95,11 @@ export function buildPanel(root, api) {
     const st = el("span", { class: "st" });
     const retry = el("button", { class: "mini retry", onclick: () => { const id = getState().slots[i]; if (id) api.onReopen(id); } });
     const sel = el("select", { onchange: (e) => {
-      if (e.target.value !== SHARE_PICK) return dispatch({ type: "slot", i, id: e.target.value || null });
-      e.target.value = getState().slots[i] || ""; // the list shows the share once Chrome hands it over
-      api.onShare(i);
+      const v = e.target.value;
+      if (v !== SHARE_PICK && v !== PHONE_PICK) return dispatch({ type: "slot", i, id: v || null });
+      e.target.value = getState().slots[i] || ""; // the list shows the share / phone once it is connected
+      if (v === SHARE_PICK) api.onShare(i);
+      else api.onPhone(i);
     } });
     const mir = el("input", { type: "checkbox", onchange: () => dispatch({ type: "mirror", i }) });
     const share = el("button", { class: "share", onclick: () => { // this view shows a share: stop it; otherwise: share into it
@@ -108,12 +116,13 @@ export function buildPanel(root, api) {
     const camBox = el("div", { class: "camctl" });
     const mirLabel = el("label", { class: "mir" }, mir, txt("mirror"));
     const mirNote = txt("share_note", "span", { class: "muted small" });
+    const pairHolder = el("div"); // the "connect a phone" box sits here while this view is being connected
     const card = el("div", { class: "slot" },
-      el("div", { class: "slothead" }, name, el("span", { class: "stwrap" }, st, retry)), sel,
+      el("div", { class: "slothead" }, name, el("span", { class: "stwrap" }, st, retry)), sel, pairHolder,
       el("div", { class: "slotbtns" }, mirLabel, mirNote), share,
       el("details", { class: "adj" }, txt("adjust", "summary"), ...filters.map((x) => x.row),
         el("div", { class: "rowr" }, reset), txt("f_note", "p", { class: "muted small" }), txt("cam_head", "h3"), camBox));
-    return { card, name, st, retry, sel, mir, mirLabel, mirNote, share, filters, reset, camBox, camKey: "", cams: [] };
+    return { card, name, st, retry, sel, pairHolder, mir, mirLabel, mirNote, share, filters, reset, camBox, camKey: "", cams: [] };
   });
 
   // camera-settings block of one view: rebuilt only when that camera's capabilities change
@@ -159,6 +168,8 @@ export function buildPanel(root, api) {
   });
 
   const picker = buildJointPicker({ dispatch, getState }); // joint angles: choose joints on drawings
+  const pair = buildPhonePair({ dispatch, getState, onAnswer: api.onPairAnswer, onCancel: api.onPairCancel, onRetry: api.onPhone,
+    getScanStream: api.getScanStream, canScan: api.canScan }); // connecting a phone to a view
 
   // ---- microphone ----
   const micAllow = el("button", { onclick: api.onAllowMic });
@@ -223,18 +234,20 @@ export function buildPanel(root, api) {
     allowBtn.hidden = hasNames;
     found.textContent = s.permError ? `${t("error", L)}: ${s.permError}` : hasNames ? t("found", L, { n: s.devices.length }) : t("need_permission", L);
 
-    const shareIds = Object.keys(s.shares);
+    const shareIds = Object.keys(s.extras);
     const key = L + "|" + s.devices.map((d) => d.id + ":" + d.label).join("|") + "|" + shareIds.join("|");
     if (key !== optionsKey) {
       optionsKey = key;
       views.forEach((v) => v.sel.replaceChildren(el("option", { value: "" }, t("none", L)),
         ...[...s.devices.map((d) => d.id), ...shareIds].map((id) => el("option", { value: id }, names[id])),
-        el("option", { value: SHARE_PICK }, t("share_pick", L))));
+        el("option", { value: SHARE_PICK }, t("share_pick", L)), el("option", { value: PHONE_PICK }, t("phone_pick", L))));
     }
+    if (s.pairing && pair.el.parentElement !== views[s.pairing.i].pairHolder) views[s.pairing.i].pairHolder.append(pair.el);
+    pair.update(s);
     views.forEach((v, i) => {
       const id = s.slots[i];
       const [text, cls] = statusText(s, id, L);
-      const plugged = !!id && (s.devices.some((d) => d.id === id) || !!s.shares[id]);
+      const plugged = !!id && (s.devices.some((d) => d.id === id) || !!s.extras[id]);
       v.name.textContent = `${t("slot", L)} ${i + 1}`;
       v.st.textContent = text;
       v.st.className = "st " + cls;

@@ -1,0 +1,40 @@
+/* The phone's page (phone.html): same dark theme as the app, big touch targets, the whole screen used. */
+:root {
+  color-scheme: dark;
+  --bg: #0b1220; --card: #15233a; --raise: #1b2c47; --line: #263a58; --ink: #e7eef7; --mut: #8fa2bb;
+  --cyan: #00d0ff; --cyan-ink: #03121b; --bad: #ff6b6b; --ok: #3ccf91; --r: 12px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+#phone { display: flex; flex-direction: column; gap: 12px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+header .logo { height: 34px; width: auto; }
+h1 { font-size: 18px; margin: 0; }
+p { margin: 0; }
+.for { font-size: 22px; font-weight: 650; color: var(--cyan); }
+.msg { color: var(--ink); }
+.err { color: var(--bad); }
+.small { font-size: 14px; color: var(--mut); }
+.live { font-size: 18px; color: var(--ok); font-weight: 600; }
+button, select, textarea {
+  font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line); border-radius: var(--r);
+  padding: 12px 14px; min-height: 48px;
+}
+button.primary { background: var(--cyan); color: var(--cyan-ink); border-color: var(--cyan); font-weight: 650; }
+.setup, .codearea, .livearea { display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; align-items: center; gap: 10px; }
+.row select { flex: 1; min-width: 0; }
+.row input[type="checkbox"] { width: 24px; height: 24px; }
+.picture video { width: 100%; max-height: 45vh; object-fit: contain; background: #000; border-radius: var(--r); display: block; }
+.qrbox { display: flex; justify-content: center; }
+.qrbox .qr { width: min(100%, 360px); height: auto; image-rendering: pixelated; border-radius: 6px; }
+.code { width: 100%; font: 12px/1.35 Menlo, monospace; color: var(--mut); resize: none; }
+.lang { min-height: 40px; padding: 8px 12px; }
+.boot-error { background: #5a1d1d; color: #fff; padding: 12px; border-radius: var(--r); }
+.boot-error .lines { margin-top: 6px; font: 12px/1.4 Menlo, monospace; }

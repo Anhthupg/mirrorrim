@@ -4,6 +4,7 @@
 //  · the microphone as its own sound file (.webm, Opus), if a microphone is chosen and working
 //  · the whole screen as seen (composite.js: the grid, mirrored as shown, skeleton if on), with the sound, if chosen
 //  · the raw skeleton file (skeleton-log.js), opened at the first detection while recording
+//  · the links file (links-log.js): how each phone's picture arrived, once a second, if a phone is connected
 //  · at stop: the event log (_log.json) with the list of files and their start_ms / stop_ms
 // Timing, measured 6/12/2026 (headless Chrome 158): a camera or sound file's own length matched stop_ms − start_ms
 // within ~15–60 ms; the whole-screen file's "start" event came ~300 ms after its first frame, so start_call_ms (the
@@ -12,6 +13,7 @@
 // "<name>.crswap" until stop, then gives it its real name).
 import * as folder from "./folder.js";
 import * as skeletonLog from "./skeleton-log.js";
+import * as linksLog from "./links-log.js";
 import { ms } from "./clock.js";
 
 // Formats, best first: the first one this Chrome supports is used (the log says which).
@@ -21,7 +23,7 @@ const FORMATS = {
   screen: { mimes: ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"] },
 };
 
-let session = null; // {stamp, parts: [...], skeleton: writer|null}
+let session = null; // {stamp, parts: [...], skeleton: writer|null, links: writer|null}
 
 export const canRecord = () => folder.canSave() && typeof MediaRecorder === "function";
 export const active = () => !!session;
@@ -59,7 +61,7 @@ export async function start({ views, audio, screen }) {
     await Promise.all(parts.map((p) => p.w.abort().catch(() => {})));
     throw e;
   }
-  session = { stamp, parts, skeleton: null, start_call_ms: ms() };
+  session = { stamp, parts, skeleton: null, links: null, start_call_ms: ms() };
   parts.forEach((p) => p.mr.start(1000)); // same tick
   return { stamp, files: parts.map(describe) };
 }
@@ -70,6 +72,14 @@ export function skeleton(line) {
   session.skeleton ||= Object.assign(skeletonLog.writer(folder.fileName(session.stamp, ["skeleton"], "jsonl"), skeletonLog.header(session.stamp)), { start_ms: line.ms });
   session.skeleton.add(line);
   session.skeleton.stop_ms = line.ms;
+}
+
+// One phone-link line while recording; the links file is opened at the first one.
+export function links(line) {
+  if (!session) return;
+  session.links ||= Object.assign(skeletonLog.writer(folder.fileName(session.stamp, ["links"], "jsonl"), linksLog.header(session.stamp)), { start_ms: line.ms });
+  session.links.add(line);
+  session.links.stop_ms = line.ms;
 }
 
 // Stops every part, closes the files, then writes the event log: logText({stamp, start_call_ms, stop_call_ms, files})
@@ -86,9 +96,10 @@ export async function stop(logText) {
     await p.w.close().catch((e) => { p.error ||= e.name || "close"; });
   }
   const files = s.parts.map(describe);
-  if (s.skeleton) {
-    const r = await s.skeleton.close();
-    files.push({ file: s.skeleton.name, kind: "skeleton", lines: r.lines, first_ms: s.skeleton.start_ms, last_ms: s.skeleton.stop_ms, ...(r.error ? { error: r.error } : {}) });
+  for (const [kind, w] of [["skeleton", s.skeleton], ["links", s.links]]) {
+    if (!w) continue;
+    const r = await w.close();
+    files.push({ file: w.name, kind, lines: r.lines, first_ms: w.start_ms, last_ms: w.stop_ms, ...(r.error ? { error: r.error } : {}) });
   }
   const logName = folder.fileName(s.stamp, ["log"], "json");
   await folder.save(logName, logText({ stamp: s.stamp, start_call_ms: s.start_call_ms, stop_call_ms, files }));

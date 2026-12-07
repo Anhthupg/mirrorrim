@@ -4,7 +4,7 @@
 // skeleton colours), timed on the session clock (clock.js).
 import { MAX_VIEWS, LAYOUTS, RESOLUTIONS, activeSlots, effectiveFocus } from "./layouts.js";
 import { VIEW_FILTERS, CAM_CONTROLS, defaultAdjust } from "./controls.js";
-import { allNames, isShare, shownMirrored } from "./names.js";
+import { allNames, isExtra, shownMirrored } from "./names.js";
 import { DETECTORS } from "./detectors.js";
 import { APP } from "./brand.js";
 import { PALETTES } from "./palettes.js";
@@ -15,7 +15,7 @@ const SAVE_KEY = `${APP.slug}.v1`;
 const KEEP = ["lang", "slots", "layout", "focus", "mirror", "res", "sideOpen", "adjust", "camSettings", "poseMinConf", "detector",
   "mic", "recViews", "recScreen", "palette", "anglesOn", "angleSel", "angleViews"]; // remembered
 const LOGGED = new Set(["slot", "pick", "layout", "mirror", "screen", "res", "present", "rec", "adjust", "camSet", "camReset", "pose",
-  "share", "unshare", "hands", "poseConf", "detector", "mic", "palette", "snap", "angles", "angleSel", "angleView"]);
+  "addSource", "dropSource", "sourceInfo", "hands", "poseConf", "detector", "mic", "palette", "snap", "angles", "angleSel", "angleView"]);
 
 const initial = {
   lang: "vi",
@@ -31,7 +31,7 @@ const initial = {
   adjust: Array.from({ length: MAX_VIEWS }, defaultAdjust), // display-only brightness/contrast per view
   camSettings: {}, // deviceId → {control: value}, re-applied whenever that camera opens
   caps: {}, // deviceId → [{id, kind, min, max, step, options, value}] reported by the camera
-  shares: {}, // "screen:…" id → {kind: monitor|window|browser, n, label} of a shared screen/window (never saved: sharing must be re-chosen)
+  extras: {}, // sources that are not plugged-in cameras (sources.js): id → {kind: "screen"|"phone", n, label, …}; never saved (they must be connected again)
   screenOn: true,
   res: "1280x720",
   status: {}, // deviceId → {state: "opening"|"live"|"error", w, h, fps, name}
@@ -50,6 +50,7 @@ const initial = {
   angleSel: DEFAULT_ANGLES.slice(), // which angles (angles.js ids)
   angleViews: Array(MAX_VIEWS).fill(true), // which views show them
   folderName: null, // name of the folder recordings and snapshots go to, once chosen (never saved: Chrome asks again after a reload)
+  pairing: null, // while a phone is being connected (phone-link.js): {i, step: making|wait|connecting|link|error, url, local, err, scan}; never saved
   rec: null, // {stamp, at, parts: {views, audio, screen}} while recording
   notice: "",
   log: [],
@@ -62,7 +63,7 @@ function load() {
     const raw = localStorage.getItem(SAVE_KEY) ?? APP.oldSaveKeys.map((k) => localStorage.getItem(k)).find((x) => x != null);
     const saved = JSON.parse(raw || "{}");
     if (saved.lang === "en" || saved.lang === "vi") s.lang = saved.lang;
-    if (Array.isArray(saved.slots) && saved.slots.length === MAX_VIEWS) s.slots = saved.slots.map((x) => (x && !isShare(x) ? x : null));
+    if (Array.isArray(saved.slots) && saved.slots.length === MAX_VIEWS) s.slots = saved.slots.map((x) => (x && !isExtra(x) ? x : null));
     if (LAYOUTS.some((l) => l.id === saved.layout)) s.layout = saved.layout;
     if (Number.isInteger(saved.focus) && saved.focus >= 0 && saved.focus < MAX_VIEWS) s.focus = saved.focus;
     if (Array.isArray(saved.mirror) && saved.mirror.length === MAX_VIEWS) s.mirror = saved.mirror.map(Boolean);
@@ -176,16 +177,26 @@ function reduce(s, a) {
       delete camSettings[a.id];
       return { ...s, camSettings };
     }
-    case "share": { // a new shared screen/window, placed in view i in the same step (so it is never orphaned)
+    case "addSource": { // a new shared screen or phone, placed in view i in the same step (so it is never orphaned)
       const slots = s.slots.map((d) => (d === a.id ? null : d));
       slots[a.i] = a.id;
-      return { ...s, shares: { ...s.shares, [a.id]: a.share }, slots };
+      return { ...s, extras: { ...s.extras, [a.id]: a.source }, slots };
     }
-    case "unshare": {
-      const shares = { ...s.shares };
-      delete shares[a.id];
-      return { ...s, shares, slots: s.slots.map((d) => (d === a.id ? null : d)) };
+    case "dropSource": { // it stopped (sharing ended, phone gone) or no view shows it any more
+      if (!s.extras[a.id]) return s;
+      const extras = { ...s.extras };
+      delete extras[a.id];
+      return { ...s, extras, slots: s.slots.map((d) => (d === a.id ? null : d)) };
     }
+    case "sourceInfo": // a source tells more about itself (a phone: which of its cameras, what it gives)
+      return s.extras[a.id] ? { ...s, extras: { ...s.extras, [a.id]: { ...s.extras[a.id], ...a.info } } } : s;
+    case "pairing": { // null = no phone being connected; otherwise merged into the current one for the same view
+      if (a.pairing === null) return s.pairing ? { ...s, pairing: null } : s;
+      const base = s.pairing && s.pairing.i === a.pairing.i ? s.pairing : {};
+      return { ...s, pairing: { ...base, ...a.pairing } };
+    }
+    case "pairScan":
+      return s.pairing ? { ...s, pairing: { ...s.pairing, scan: a.id } } : s;
     case "caps":
       return { ...s, caps: { ...s.caps, [a.id]: a.caps } };
     case "screen":

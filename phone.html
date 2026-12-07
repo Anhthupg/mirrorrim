@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MirrorriM · phone</title><!-- name as in js/brand.js -->
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/phone.css">
+<script>
+// The link code arrives after "#" in the address the phone scanned. It is taken out of the address AT ONCE (kept for
+// this tab only), so it never stays in the history or reaches any page-view counter: it holds this network's
+// addresses and a one-time password.
+try {
+  if (location.hash.length > 1) {
+    sessionStorage.setItem("mirrorrim.link", location.hash.slice(1));
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+} catch (e) { /* private mode: the code is read from the address instead (phone.js) */ }
+</script>
+<script src="js/boot-guard.js"></script>
+</head>
+<body>
+<div id="boot-error" class="boot-error" hidden>
+  <b>MirrorriM gặp lỗi / MirrorriM hit an error.</b> Tải lại trang, rồi quét mã mới trên máy tính. / Reload, then scan a new code on the computer.
+  <div class="lines"></div>
+</div>
+<div id="phone"></div>
+<script type="module" src="js/phone.js"></script>
+</body>
+</html>

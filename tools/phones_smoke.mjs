@@ -1,0 +1,206 @@
+#!/usr/bin/env node
+// Test of "phones as cameras" in headless Chrome, with FAKE cameras only (never the real ones): one window is the
+// computer (the app), up to four more windows are phones (phone.html). Each phone is connected the way a person
+// does it, except that the phone's code is pasted instead of shown to a camera:
+//   the app's QR code is READ BACK with Chrome's BarcodeDetector (so the drawn code is checked, not just the text) →
+//   the phone page opens with it → "Turn the camera on" → the phone's QR code is read back too and must equal its
+//   code → phone 1: SHOWN to the app's camera (the camera the app reads with is replaced, in this test only, by a
+//   picture of that QR code, so the app's own camera reading is tried); the other phones: pasted → the view goes live.
+// Then: detection on all views, a ~6 s recording (one clean video per view + the links file + the log), a phone that
+// disconnects itself (its view is freed, the log says why), a view the computer stops (the phone says so), and clean
+// consoles everywhere. Prints ĐẠT / TRƯỢT; exit code 1 if any fails.
+//   node tools/phones_smoke.mjs [phones 1–4, default 4] [url, default http://127.0.0.1:8770/]
+//   SHOTS=<folder> node tools/phones_smoke.mjs …   also saves screenshots (phone screens at phone size, the app)
+// Needs Node 22+ and Google Chrome. Same machine for both ends, so it says nothing about a real Wi-Fi: that needs real
+// phones (see README, "Điện thoại làm camera").
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const N = Math.min(4, Math.max(1, Number(process.argv[2] || 4)));
+const BASE = new URL(process.argv[3] || "http://127.0.0.1:8770/");
+const PORT = 9343;
+const CHROME = process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome";
+const LIB = /gl_context|Graph successfully|landmark_projection|OpenGL error checking/; // MediaPipe's own info lines
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "ĐẠT  " : "TRƯỢT"} ${name}${detail ? " · " + detail : ""}`); };
+
+try { await fetch(`http://127.0.0.1:${PORT}/json/version`); console.error(`Cổng ${PORT} đang bận: còn một Chrome test cũ, tắt nó trước.`); process.exit(1); } catch { /* free */ }
+const prof = mkdtempSync(join(tmpdir(), "mirrorrim-phones-"));
+const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`,
+  "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required",
+  "--enable-unsafe-webgpu", "--no-first-run", "--no-default-browser-check", "--window-size=1600,1000", "about:blank"], { stdio: "ignore" });
+const exited = new Promise((r) => proc.on("exit", r));
+const done = async (code) => {
+  try { proc.kill(); } catch { /* gone */ }
+  await Promise.race([exited, sleep(5000)]);
+  try { rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* left in temp */ }
+  process.exit(code);
+};
+process.on("uncaughtException", (e) => { console.error(e); done(1); });
+process.on("unhandledRejection", (e) => { console.error(e); done(1); });
+
+// one browser connection, one session per window (flat sessions)
+let ver = null;
+for (let k = 0; k < 50 && !ver; k++) { await sleep(200); try { ver = await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json(); } catch { /* starting */ } }
+const ws = new WebSocket(ver.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+let id = 0;
+const waits = new Map();
+const logs = new Map(); // sessionId → lines
+ws.addEventListener("message", (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && waits.has(m.id)) { waits.get(m.id)(m); waits.delete(m.id); return; }
+  const L = logs.get(m.sessionId);
+  if (!L) return;
+  if (m.method === "Runtime.consoleAPICalled") L.push(`[${m.params.type}] ` + m.params.args.map((a) => a.value ?? a.description ?? "").join(" "));
+  if (m.method === "Runtime.exceptionThrown") L.push(`[exception] ${m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text}`);
+  if (m.method === "Log.entryAdded") L.push(`[${m.params.entry.level}] ${m.params.entry.text} ${m.params.entry.url || ""}`);
+});
+const raw = (method, params = {}, sessionId) => new Promise((res, rej) => {
+  const i = ++id;
+  waits.set(i, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result)));
+  ws.send(JSON.stringify({ id: i, method, params, ...(sessionId ? { sessionId } : {}) }));
+});
+async function windowAt(url, before = "") {
+  const { targetId } = await raw("Target.createTarget", { url: "about:blank", newWindow: true });
+  const { sessionId } = await raw("Target.attachToTarget", { targetId, flatten: true });
+  logs.set(sessionId, []);
+  const send = (m, p) => raw(m, p, sessionId);
+  for (const d of ["Runtime", "Log", "Page"]) await send(`${d}.enable`);
+  if (before) await send("Page.addScriptToEvaluateOnNewDocument", { source: before });
+  await send("Page.navigate", { url });
+  const ev = async (expression) => {
+    const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  return { sessionId, send, ev, logs: logs.get(sessionId) };
+}
+const SHOTS = process.env.SHOTS || "";
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const shot = async (w, name) => {
+  if (!SHOTS) return;
+  const { data } = await w.send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(data, "base64"));
+};
+const until = async (w, expr, ms = 15000) => { for (let k = 0; k < ms / 250; k++) { const v = await w.ev(expr).catch(() => null); if (v) return v; await sleep(250); } return null; };
+const READ_QR = (sel) => `(async () => { const c = document.querySelector(${JSON.stringify(sel)}); if (!c || !c.offsetParent) return null;
+  const r = await new BarcodeDetector({ formats: ["qr_code"] }).detect(await createImageBitmap(c)); return r[0]?.rawValue || null; })()`;
+
+// ---- the computer ----
+const app = await windowAt(new URL("?reset=1&pose=1&hands=1", BASE).href, `window.showDirectoryPicker = async () =>
+  (await navigator.storage.getDirectory()).getDirectoryHandle("phones", { create: true });
+  // the camera the app reads the phone's code with = a picture this test draws (window.__scan), when one is drawn
+  const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = (c) => {
+    if (c?.video?.deviceId && !window.__scan) { window.__scan = document.createElement("canvas"); window.__scan.width = 640; window.__scan.height = 480;
+      const g = window.__scan.getContext("2d"); g.fillStyle = "#777"; g.fillRect(0, 0, 640, 480); return Promise.resolve(window.__scan.captureStream(10)); }
+    if (c?.video?.deviceId && window.__scanUsed !== true) return Promise.resolve(window.__scan.captureStream(10));
+    return gum(c);
+  };`);
+await sleep(3000);
+await app.ev(`document.querySelector("button.primary")?.click()`); // allow cameras (fake): the scanner list gets names
+await sleep(1500);
+
+// ---- the phones ----
+const phones = [];
+for (let i = 0; i < N; i++) {
+  await app.ev(`(() => { const s = document.querySelectorAll(".slot > select")[${i}]; s.value = "pick:phone"; s.dispatchEvent(new Event("change")); })()`);
+  const url = await until(app, READ_QR(".pair .qr"), 10000);
+  check(`góc ${i + 1}: mã QR của máy tính đọc lại được`, !!url && /phone\.html#M1~o~/.test(url), url ? `${url.length} ký tự` : "không đọc được");
+  if (!url) break;
+  if (i === 0) await shot(app, "app-pairing");
+  const phone = await windowAt(new URL(`phone.html#${url.split("#")[1]}`, BASE).href);
+  await phone.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); // an iPhone-sized screen
+  await sleep(1200);
+  if (i === 0) await shot(phone, "phone-1-start");
+  const hashGone = await phone.ev(`location.hash === ""`);
+  await phone.ev(`[...document.querySelectorAll("button.primary")].find((b) => b.offsetParent)?.click()`); // "Turn the camera on"
+  const code = await until(phone, `document.querySelector(".code")?.value || null`, 10000);
+  const qr = code ? await until(phone, READ_QR(".qrbox .qr"), 5000) : null;
+  if (i === 0) await shot(phone, "phone-2-code");
+  check(`điện thoại ${i + 1}: mã trả lời hiện ra, mã QR đọc lại đúng, địa chỉ đã xoá mã`, !!code && qr === code && hashGone, code ? `${code.length} ký tự` : "");
+  if (i === 0) { // hold the phone's QR code up to the app's (stand-in) camera
+    await app.ev(`(async () => { const { qrcode } = await import("/vendor/qrcode-generator/qrcode.mjs"); const q = qrcode(0, "M");
+      q.addData(${JSON.stringify(code || "")}, "Byte"); q.make(); const n = q.getModuleCount(), cell = Math.floor(400 / (n + 8)), g = window.__scan.getContext("2d");
+      const tick = () => { g.fillStyle = "#777"; g.fillRect(0, 0, 640, 480); g.fillStyle = "#fff"; g.fillRect(120, 40, (n + 8) * cell, (n + 8) * cell); g.fillStyle = "#000";
+        for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(120 + (k + 4) * cell, 40 + (r + 4) * cell, cell, cell); };
+      tick(); window.__scanTimer = setInterval(tick, 100); })()`);
+  } else {
+    await app.ev(`(() => { const p = document.querySelector(".pair .paste"); p.value = ${JSON.stringify(code || "")};
+      p.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" })); })()`);
+  }
+  const live = await until(app, `(() => { const st = document.querySelectorAll(".slot .st")[${i}]; return st && /Mb\\/s/.test(st.textContent) ? st.textContent : null; })()`, 20000);
+  if (i === 0) await app.ev(`clearInterval(window.__scanTimer); window.__scanUsed = true`);
+  check(`góc ${i + 1}: hình điện thoại tới${i === 0 ? " (mã đọc bằng camera của máy tính)" : " (mã dán)"}`, !!live, live || `không tới · ${await app.ev(`JSON.stringify({ pair: document.querySelector(".pair")?.hidden ? "ẩn" : document.querySelector(".pair .pairst")?.textContent, sel: [...document.querySelectorAll(".slot > select")].map((x) => x.value), st: [...document.querySelectorAll(".slot .st")].map((x) => x.textContent) })`)}`);
+  const phLive = await until(phone, `(() => { const x = document.querySelector(".live"); return x && x.textContent ? x.textContent : null; })()`, 8000);
+  check(`điện thoại ${i + 1}: báo đang gửi (số thật của trình duyệt)`, !!phLive, phLive || "");
+  if (i === 0) await shot(phone, "phone-3-live");
+  phones.push(phone);
+}
+
+await app.send("Page.bringToFront");
+await sleep(5000);
+const names = await app.ev(`[...document.querySelectorAll(".slot > select")].map((s) => s.selectedOptions[0]?.textContent || "")`);
+check(`${phones.length} góc là điện thoại`, names.filter((n) => n.startsWith("☏")).length === phones.length, names.join(" | "));
+const pose = await until(app, `(() => { const x = [...document.querySelectorAll(".side *")].find((e) => e.children.length === 0 && /chia cho \\d góc|shared by \\d views/.test(e.textContent)); return x ? x.textContent : null; })()`, 20000);
+check("nhận diện chạy trên các góc điện thoại", !!pose, pose || "");
+await shot(app, "app-4-phones");
+
+// ---- record ~6 s ----
+await app.ev(`document.querySelector("button.rec").click()`);
+await sleep(6500);
+check("đang ghi", await app.ev(`document.querySelector("button.rec").classList.contains("on")`));
+await app.ev(`document.querySelector("button.rec").click()`);
+await sleep(3500);
+const files = await app.ev(`(async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("phones"); const out = [];
+  for await (const [n, h] of d.entries()) { const f = await h.getFile(); out.push({ n, size: f.size, text: n.endsWith(".jsonl") || n.endsWith(".json") ? await f.text() : null }); } return out; })()`);
+const vids = files.filter((f) => /_view\d_.*\.webm$/.test(f.n) && f.size > 20000);
+check(`${phones.length} video góc từ điện thoại`, vids.length === phones.length, vids.map((f) => `${f.n.replace(/^.*_(view\d_[^.]*).*$/, "$1")} ${Math.round(f.size / 1024)} KB`).join(" | "));
+const lk = files.find((f) => f.n.endsWith("_links.jsonl"));
+const lkLines = lk ? lk.text.trim().split("\n").map((l) => JSON.parse(l)) : [];
+const perPhone = new Set(lkLines.slice(1).map((l) => l.phone));
+check("file đường truyền: phần đầu + dòng của từng điện thoại", lkLines[0]?.type === "header" && perPhone.size === phones.length,
+  `${lkLines.length - 1} dòng · ví dụ ${JSON.stringify(lkLines[lkLines.length - 1] || {})}`);
+const log = files.find((f) => f.n.endsWith("_log.json"));
+const L = log ? JSON.parse(log.text) : null;
+const phoneSources = (L?.sources || []).filter((x) => x.kind === "phone");
+check("nhật ký: điện thoại là nguồn, có tên camera của nó", phoneSources.length === phones.length && phoneSources.every((x) => "label" in x),
+  phoneSources.map((x) => `${x.name} (${x.label || "?"})`).join(", "));
+check("nhật ký: mỗi file có start_ms / stop_ms", !!L?.recording?.files?.length && L.recording.files.filter((f) => f.kind === "view").every((f) => f.start_ms != null && f.stop_ms != null));
+
+// ---- a phone disconnects itself; the computer stops another view ----
+if (phones.length >= 2) {
+  await phones[1].ev(`[...document.querySelectorAll("button")].find((b) => /Ngắt|Disconnect/.test(b.textContent))?.click()`);
+  const freed = await until(app, `document.querySelectorAll(".slot > select")[1].value === ""`, 8000);
+  const why = await app.ev(`(() => { const x = [...document.querySelectorAll(".side *")].find((e) => e.children.length === 0 && /ngắt từ điện thoại|disconnected on the phone/.test(e.textContent)); return x ? x.textContent : null; })()`);
+  check("điện thoại tự ngắt → góc được giải phóng, có báo", !!freed && !!why, why || "");
+  const phStopped = await phones[1].ev(`document.querySelector(".msg")?.textContent || ""`);
+  check("điện thoại báo đã ngắt", /Đã ngắt|Disconnected/.test(phStopped), phStopped);
+}
+if (phones.length >= 3) {
+  await app.ev(`(() => { const s = document.querySelectorAll(".slot > select")[2]; s.value = ""; s.dispatchEvent(new Event("change")); })()`);
+  const said = await until(phones[2], `(() => { const t = document.querySelector(".msg")?.textContent || ""; return /Đã ngắt|Disconnected/.test(t) ? t : null; })()`, 8000);
+  check("máy tính bỏ góc → điện thoại báo đã ngắt", !!said, said || "");
+}
+// a shared screen still works after sources became a registry (if this headless Chrome can share at all)
+const share = await app.send("Runtime.evaluate", { userGesture: true, awaitPromise: true, returnByValue: true,
+  expression: `(async () => { const b = document.querySelectorAll(".slot button.share")[1]; b.click(); await new Promise((r) => setTimeout(r, 2500));
+    return document.querySelectorAll(".slot > select")[1].selectedOptions[0]?.textContent || ""; })()` });
+const shared = share.result?.value || "";
+if (shared.startsWith("⧉")) {
+  await app.ev(`document.querySelectorAll(".slot button.share")[1].click()`); // stop sharing
+  await sleep(800);
+  check("chia sẻ màn hình vẫn chạy (registry nguồn)", shared.startsWith("⧉") && (await app.ev(`document.querySelectorAll(".slot > select")[1].value === ""`)), shared);
+} else {
+  console.log(`BỎ QUA chia sẻ màn hình: Chrome headless này không chia sẻ được (${shared || "không có nguồn"})`);
+}
+await sleep(1500);
+for (const [k, w] of [["máy tính", app], ...phones.map((p, i) => [`điện thoại ${i + 1}`, p])]) {
+  const bad = w.logs.filter((l) => !LIB.test(l) && /^\[(error|warning|exception)\]/.test(l));
+  check(`console sạch: ${k}`, bad.length === 0, bad.slice(0, 3).join(" | "));
+}
+await done(results.every(Boolean) ? 0 : 1);

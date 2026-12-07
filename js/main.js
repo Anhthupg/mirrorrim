@@ -8,6 +8,8 @@ import * as hands from "./hands.js";
 import * as folder from "./folder.js";
 import * as composite from "./composite.js";
 import * as skeletonLog from "./skeleton-log.js";
+import * as phoneLink from "./phone-link.js";
+import * as qrScan from "./qr-scan.js";
 import { buildPanel } from "./panel.js";
 import { buildStage } from "./stage.js";
 import { bindKeys } from "./keys.js";
@@ -31,7 +33,7 @@ function logDocument(recording = null) {
     note_vi: "ms = mili giây từ lúc mở trang: một đồng hồ cho nhật ký này, mọi file ghi (start_ms, stop_ms) và file khung xương. Giờ thật = page_opened + ms.",
     ...(recording ? { recording } : {}),
     sources: [...s.devices.map((d) => ({ name: names[d.id], label: d.label })),
-      ...Object.keys(s.shares).map((id) => ({ name: names[id], label: s.shares[id].label, surface: s.shares[id].kind, shared_screen: true })),
+      ...Object.entries(s.extras).map(([id, x]) => ({ name: names[id], ...x })),
       ...s.mics.map((m) => ({ name: mics[m.id], label: m.label, microphone: true, chosen: m.id === s.mic }))],
     microphone: s.mic ? { name: mics[s.mic] || null, status: s.micStatus } : null,
     now: viewSnapshot(s),
@@ -175,13 +177,23 @@ function onExportLog() {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+// Connect a phone to view i (phone-link.js). Its answer code is read with a camera of this computer that no view
+// uses, if there is one (else the first), when Chrome can read QR codes; pasting always works.
+function onPhone(i) {
+  const s = getState();
+  const free = s.devices.find((d) => !s.slots.includes(d.id)) || s.devices[0];
+  phoneLink.startPairing(i, qrScan.can() ? free?.id ?? null : null);
+}
+
 const root = document.getElementById("app");
 const panel = buildPanel(root, {
   dispatch, getState, onAllow, onAllowMic, onShare, onRecord, onExportLog, onSnapViews, onSnapScreen,
+  onPhone, onPairAnswer: phoneLink.acceptAnswer, onPairCancel: phoneLink.cancelPairing, getScanStream: qrScan.stream, canScan: qrScan.can,
   canRecord: rec.canRecord(), canSave: folder.canSave(), getMic: media.getMic,
   onReopen: (id) => media.reopen(id, getState(), dispatch),
 });
 const stage = buildStage(root, { dispatch, getState, getStream: media.getStream });
+phoneLink.init({ dispatch, getState, line: rec.links });
 bindKeys(getState, dispatch);
 
 // Pose detection follows state: the engine (pose.js) runs while poseOn and loads the chosen model itself.
@@ -229,6 +241,7 @@ subscribe((s, action) => {
   queueMicrotask(() => {
     const now = getState();
     media.reconcile(now, dispatch); // after the current dispatch finishes
+    qrScan.sync(now.pairing?.step === "wait" ? now.pairing.scan : null, phoneLink.acceptAnswer, () => panel.update(getState()));
     if (action.type === "camSet") media.syncCamera(action.id, now.camSettings[action.id], dispatch);
     if (action.type === "camReset") media.syncCamera(action.id, null, dispatch, true);
     syncHands(now); // keeps pose.opts in line with state first

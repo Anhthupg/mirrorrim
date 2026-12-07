@@ -29,17 +29,23 @@ export async function shareScreen(i, dispatch) {
   const track = stream.getVideoTracks()[0];
   shareCount += 1;
   const id = `screen:${shareCount}:${Date.now()}`;
-  streams.set(id, { stream, res: "screen", share: true });
-  const kind = ["monitor", "window", "browser"].includes(track.getSettings().displaySurface) ? track.getSettings().displaySurface : "monitor";
-  dispatch({ type: "share", id, i, share: { kind, n: shareCount, label: track.label } }); // registers AND places it in view i
+  const surface = ["monitor", "window", "browser"].includes(track.getSettings().displaySurface) ? track.getSettings().displaySurface : "monitor";
+  addExtra(id, stream, () => stream.getTracks().forEach((tr) => tr.stop()));
+  dispatch({ type: "addSource", id, i, source: { kind: "screen", surface, n: shareCount, label: track.label } }); // registers AND places it in view i
   const st = track.getSettings();
   dispatch({ type: "status", id, status: { state: "live", w: st.width, h: st.height, fps: Math.round(st.frameRate || 0) } });
   track.addEventListener("ended", () => {
     streams.delete(id);
-    dispatch({ type: "unshare", id });
+    dispatch({ type: "dropSource", id });
   });
   return id;
 }
+
+// A source that is not a plugged-in camera (sources.js): its stream, and how to close it once no view shows it.
+export function addExtra(id, stream, close) {
+  streams.set(id, { stream, res: "extra", extra: true, close });
+}
+export const dropExtra = (id) => streams.delete(id);
 
 // Ask once for camera permission so Chrome reveals device names; the probe stream is closed at once.
 export async function unlock() {
@@ -130,14 +136,14 @@ async function applySettings(track, settings) {
 export function reconcile(state, dispatch) {
   reconcileMic(state, dispatch);
   const present = new Set(state.devices.map((d) => d.id));
-  const shared = new Set(state.slots.filter((id) => id && state.shares[id]));
+  const shown = new Set(state.slots.filter((id) => id && state.extras[id]));
   const want = new Set(state.slots.filter((id) => id && present.has(id)));
   for (const [id, e] of streams) {
-    if (e.share) { // a shared screen: stop sharing once no view shows it
-      if (!shared.has(id)) { // stopping a track fires no "ended", so the share is removed here (Chrome's bar goes away)
-        e.stream.getTracks().forEach((tr) => tr.stop());
+    if (e.extra) { // a shared screen or a phone: closed once no view shows it
+      if (!shown.has(id)) { // stopping a track fires no "ended", so it is removed here (Chrome's sharing bar goes away)
         streams.delete(id);
-        dispatch({ type: "unshare", id });
+        e.close();
+        dispatch({ type: "dropSource", id });
       }
       continue;
     }
@@ -159,7 +165,7 @@ export const clearFailed = () => { failed.clear(); micFailed = null; };
 export function reopen(id, state, dispatch) {
   failed.delete(id);
   const e = streams.get(id);
-  if (e && !e.share) {
+  if (e && !e.extra) {
     e.stream.getTracks().forEach((tr) => tr.stop());
     streams.delete(id);
   }

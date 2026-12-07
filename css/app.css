@@ -215,3 +215,16 @@ body.side-closed .tile .cap { left: 56px; } /* keep the first caption clear of t
 }
 .boot-error a { color: #fff; }
 .boot-error .lines { margin-top: 6px; font: 12px/1.4 Menlo, monospace; }
+
+/* ---------- connecting a phone (phone-pair.js) ---------- */
+.pair { display: flex; flex-direction: column; gap: 7px; margin-top: 4px; padding: 9px; border: 1px solid var(--cyan); border-radius: var(--r); background: var(--panel); }
+.pair h3 { margin: 0; color: var(--ink); }
+.pair .steps { margin: 0; padding-left: 18px; color: var(--mut); }
+.pair .qrbox { display: flex; justify-content: center; }
+.pair .qr { width: 100%; max-width: 260px; height: auto; image-rendering: pixelated; border-radius: 4px; }
+.pair .pairst { margin: 0; color: var(--ink); }
+.pair .pairst.bad { color: var(--bad); }
+.pair .scanprev { width: 100%; border-radius: 6px; background: #000; transform: scaleX(-1); } /* mirrored, so holding the phone feels natural */
+.pair .pasterow { display: flex; gap: 6px; }
+.pair .paste { flex: 1; min-width: 0; font: 12px Menlo, monospace; color: var(--ink); background: var(--raise); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; }
+.slothead .slotname { white-space: nowrap; } /* "View 1" never breaks, even beside a long phone status */
