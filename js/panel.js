@@ -220,7 +220,7 @@ export function buildPanel(root, api) {
 
   // ---- photos and video (capture-box.js), the folder, the log ----
   const capture = buildCaptureBox({ dispatch, getState, onSnapViews: api.onSnapViews, onSnapScreen: api.onSnapScreen, onRecord: api.onRecord,
-    stageAspect: api.stageAspect, canRecord: api.canRecord, canSave: api.canSave, recWhat, clock });
+    stageAspect: api.stageAspect, viewAspects: api.viewAspects, canRecord: api.canRecord, canSave: api.canSave, recWhat, clock });
   const folderInfo = el("p", { class: "muted small" });
   const logBtn = el("button", { onclick: api.onExportLog });
   const sourceLink = el("a", { class: "small", href: APP.source, target: "_blank", rel: "noopener" });
@@ -303,10 +303,12 @@ export function buildPanel(root, api) {
     const act = activeSlots(s);
     const shown = act.length >= 2 ? act : [0, 1, 2]; // fewer than two views: show the layout's shape with three
     const aspect = Math.round(api.stageAspect() * 10) / 10;
+    const aspects = api.viewAspects();
+    const shapes = shown.map((i) => (aspects[i] || 0).toFixed(2)).join(",");
     LAYOUTS.forEach((Ly, k) => {
       const B = layoutBtns[k];
-      const key = [shown.join(","), effectiveFocus(s), aspect].join("|");
-      if (key !== B.key) { B.key = key; B.pic.replaceChildren(layoutMini(Ly.id, shown, act.includes(effectiveFocus(s)) ? effectiveFocus(s) : shown[0], aspect)); }
+      const key = [shown.join(","), effectiveFocus(s), aspect, shapes].join("|");
+      if (key !== B.key) { B.key = key; B.pic.replaceChildren(layoutMini(Ly.id, shown, act.includes(effectiveFocus(s)) ? effectiveFocus(s) : shown[0], aspect, aspects)); }
       B.name.textContent = `${t(Ly.key, L)} · ${Ly.hotkey.toUpperCase()}`;
       B.btn.classList.toggle("on", s.layout === Ly.id);
     });

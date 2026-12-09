@@ -76,10 +76,37 @@ await send("Page.navigate", { url: url.href });
 await sleep(7000);
 const click = (sel, text = "") => ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.includes(${JSON.stringify(text)})); if (!b) return false; b.click(); return true; })()`);
 
-check(`${N} góc đang chạy`, (await ev(`[...document.querySelectorAll(".slot .st.live")].length`)) === N);
-if (N === 2) { // two views lie along the stage's long side (wide window → side by side), as in Final Cut Pro
-  const r = await ev(`[...document.querySelectorAll(".tile")].filter((t) => !t.hidden).map((t) => { const b = t.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; })`);
-  check("2 góc nằm cạnh nhau theo chiều dài khung", r.length === 2 && r[0][1] === r[1][1] && r[1][0] > r[0][0], JSON.stringify(r));
+const running = await ev(`[...document.querySelectorAll(".slot .st.live")].length`);
+check(`${N} góc đang chạy`, running === N);
+if (!(await ev(`!!document.querySelector(".stage")`))) { // the app did not build: say why instead of failing further on
+  console.log(`  hộp lỗi: ${await ev(`document.querySelector("#boot-error .lines")?.textContent || "(trống)"`)}`);
+  console.log(`  console: ${logs.join(" ; ") || "(trống)"}`);
+  console.log(`  trang: ${await ev(`JSON.stringify({ ready: document.readyState, app: document.getElementById("app")?.children.length,
+    files: performance.getEntriesByType("resource").map((e) => e.name.split("/").pop()).filter((n) => /\\.m?js/.test(n)).length,
+    importmap: !!document.querySelector('script[type="importmap"]') })`)}`);
+  done(1); // closes the test Chrome
+  await new Promise(() => {});
+}
+// Every shown view's frame has exactly its video's shape (no black bars inside a frame), inside the stage, apart from
+// the others; with two views, the arrangement with the larger pictures (computed here from the stage size: stacked
+// vs side by side, 4 px gaps) is the one on screen (9/12/2026: the grid always gives the largest area).
+const lay = await ev(`(() => { const st = document.querySelector(".stage").getBoundingClientRect();
+  const t = [...document.querySelectorAll(".tile")].filter((x) => !x.hidden).map((x) => { const b = x.getBoundingClientRect(); const v = x.querySelector("video");
+    return { x: b.left - st.left, y: b.top - st.top, w: b.width, h: b.height, vw: v.videoWidth, vh: v.videoHeight }; });
+  return { W: st.width, H: st.height, t }; })()`);
+const shaped = lay.t.length === N && lay.t.every((x) => x.vw && Math.abs(x.w / x.h - x.vw / x.vh) < 0.01);
+const inside = lay.t.every((x) => x.x >= 3 && x.y >= 3 && x.x + x.w <= lay.W - 3 && x.y + x.h <= lay.H - 3);
+const apart = lay.t.every((a, i) => lay.t.every((b, j) => j <= i || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y));
+check("mỗi ô đúng hình video của nó (không viền đen trong ô), nằm trong khung, không chồng nhau", shaped && inside && apart,
+  JSON.stringify(lay.t.map((x) => [x.x, x.y, x.w, x.h].map(Math.round))));
+if (N === 2 && shaped) {
+  const a = lay.t[0].vw / lay.t[0].vh;
+  const hSide = Math.min(lay.H - 8, (lay.W - 12) / (2 * a));
+  const hStack = Math.min((lay.H - 12) / 2, (lay.W - 8) / a);
+  const stacked = Math.abs(lay.t[0].x - lay.t[1].x) < 1 && lay.t[1].y > lay.t[0].y;
+  const sideBy = Math.abs(lay.t[0].y - lay.t[1].y) < 1 && lay.t[1].x > lay.t[0].x;
+  check("2 góc: cách xếp có hình to hơn là cách đang hiện", hStack > hSide * 1.005 ? stacked : hSide > hStack * 1.005 ? sideBy : stacked || sideBy,
+    `khung ${Math.round(lay.W)} × ${Math.round(lay.H)} · trên dưới cao ${Math.round(hStack)} px, cạnh nhau cao ${Math.round(hSide)} px · đang: ${stacked ? "trên dưới" : sideBy ? "cạnh nhau" : "khác"}`);
 }
 const micOk = await ev(`(() => { const s = document.querySelector(".micsel"); if (!s || s.options.length < 2) return false; s.value = s.options[1].value; s.dispatchEvent(new Event("change")); return true; })()`);
 await sleep(2500);

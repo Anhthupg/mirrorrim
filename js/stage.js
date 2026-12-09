@@ -1,5 +1,7 @@
-// The stage: one tile per view (video + pose canvas + caption), laid out by layouts.js arrange().
-// Built once; update(state) only moves tiles and swaps streams, so playing video is never rebuilt.
+// The stage: one tile per view (video + pose canvas + caption), placed where layouts.js arrange() says, each tile
+// exactly its picture's shape (read from the video itself: a phone turned upright becomes 9:16 at once).
+// Built once; update(state) only moves tiles and swaps streams, so playing video is never rebuilt. It runs again when
+// the stage changes size (menu hidden, window, full screen) and when a picture changes shape.
 // scene() describes what is on screen right now, for the whole-screen snapshot and recording (composite.js).
 import { t } from "./strings.js";
 import { MAX_VIEWS, activeSlots, effectiveFocus, arrange } from "./layouts.js";
@@ -12,7 +14,7 @@ import { measure } from "./angles.js";
 
 const viewFilter = (a) => (a.bright === 100 && a.contrast === 100 ? "none" : `brightness(${a.bright}%) contrast(${a.contrast}%)`);
 
-export function buildStage(root, { dispatch, getState, getStream }) {
+export function buildStage(root, { dispatch, getState, getStream, onShape = () => {} }) {
   const stage = el("main", { class: "stage" });
   const tiles = Array.from({ length: MAX_VIEWS }, (_, i) => {
     const v = el("video", { autoplay: "", playsinline: "" });
@@ -21,6 +23,7 @@ export function buildStage(root, { dispatch, getState, getStream }) {
     const capName = el("span");
     const cap = el("div", { class: "cap" }, el("b", { class: "num" }, String(i + 1)), capName);
     const tile = el("div", { class: "tile", onclick: () => dispatch({ type: "pick", i }) }, v, canvas, cap);
+    v.addEventListener("resize", () => update(getState())); // the picture arrived or changed shape (phone turned)
     stage.append(tile);
     return { tile, v, canvas, cap, capName };
   });
@@ -29,24 +32,31 @@ export function buildStage(root, { dispatch, getState, getStream }) {
   const empty = el("div", { class: "empty" }, el("img", { class: "logo", src: "logo.svg", alt: APP.name }), emptyText);
   stage.append(black, empty);
   root.append(stage);
-  window.addEventListener("resize", () => update(getState())); // the grid depends on the stage size
+  new ResizeObserver(() => update(getState())).observe(stage); // the layout depends on the stage size
+
+  // Each shown view's picture shape (width / height), from the video playing in it; none yet = not in the list.
+  function viewAspects() {
+    const out = {};
+    tiles.forEach((T, i) => { if (T.v.srcObject && T.v.videoWidth && T.v.videoHeight) out[i] = T.v.videoWidth / T.v.videoHeight; });
+    return out;
+  }
+  let shapeKey = "";
 
   function update(s) {
     const names = allNames(s);
     const act = activeSlots(s);
     const f = effectiveFocus(s);
-    const box = stage.getBoundingClientRect();
-    const live = act.map((i) => s.status[s.slots[i]]).filter((x) => x?.w && x?.h);
-    const aspect = live.length ? live.reduce((a, x) => a + x.w / x.h, 0) / live.length : 16 / 9;
-    const arr = arrange(s.layout, act, f, box.width && box.height ? { W: box.width, H: box.height, aspect } : null);
-    stage.style.gridTemplateColumns = arr.cols;
-    stage.style.gridTemplateRows = arr.rows;
-    tiles.forEach((T, i) => {
-      const place = arr.place[i];
-      T.tile.hidden = !place;
-      if (place) T.tile.style.gridArea = place;
+    tiles.forEach((T, i) => { // streams first: the shapes are read from the videos
       const stream = s.slots[i] ? getStream(s.slots[i]) : null;
       if (T.v.srcObject !== stream) T.v.srcObject = stream;
+    });
+    const box = stage.getBoundingClientRect();
+    const aspects = viewAspects();
+    const arr = arrange(s.layout, act, f, { W: box.width, H: box.height, aspects });
+    tiles.forEach((T, i) => {
+      const r = arr.rects[i];
+      T.tile.hidden = !r;
+      if (r) Object.assign(T.tile.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
       T.v.style.filter = viewFilter(s.adjust[i]);
       T.v.classList.toggle("mirror", shownMirrored(s, i));
       T.canvas.classList.toggle("mirror", shownMirrored(s, i));
@@ -58,6 +68,8 @@ export function buildStage(root, { dispatch, getState, getStream }) {
     empty.hidden = act.length > 0;
     emptyText.textContent = t("empty_stage", s.lang);
     if (!s.poseOn) clearPose();
+    const key = [aspect().toFixed(1), ...act.map((i) => (aspects[i] || 0).toFixed(2))].join("|");
+    if (key !== shapeKey) { shapeKey = key; onShape(); } // the menu's pictures follow the stage's and the views' shapes
   }
 
   // ---- pose overlay: detections are drawn straight onto the tiles, not stored in state ----
@@ -114,5 +126,5 @@ export function buildStage(root, { dispatch, getState, getStream }) {
   // The stage's shape (width / height), for the menu's pictures of layouts and of the whole screen.
   const aspect = () => { const b = stage.getBoundingClientRect(); return b.width && b.height ? b.width / b.height : 16 / 10; };
 
-  return { update, poseTargets, drawPose, clearPose, scene, frame, videos, aspect };
+  return { update, poseTargets, drawPose, clearPose, scene, frame, videos, aspect, viewAspects };
 }

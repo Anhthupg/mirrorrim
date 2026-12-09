@@ -159,10 +159,10 @@ details.guide summary::before { content: "▸ "; }
 details.guide[open] summary::before { content: "▾ "; }
 details.guide ol { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--mut); font-size: 12px; }
 
-/* ---------- stage: grid template and each tile's grid-area come from layouts.js arrange() ---------- */
-.stage { position: relative; display: grid; gap: 4px; padding: 4px; background: #000; min-width: 0; min-height: 0; }
+/* ---------- stage: each tile's place and size (px) come from layouts.js arrange(); gaps are layouts.js GAP ---------- */
+.stage { position: relative; background: #000; min-width: 0; min-height: 0; overflow: hidden; }
 .tile {
-  position: relative; min-width: 0; min-height: 0; background: #070b12; border-radius: 6px; overflow: hidden;
+  position: absolute; background: #070b12; border-radius: 6px; overflow: hidden;
   cursor: pointer; outline: 2px solid transparent; outline-offset: -2px;
 }
 .tile.focus { outline-color: var(--cyan); }

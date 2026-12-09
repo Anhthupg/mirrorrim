@@ -101,10 +101,11 @@ Camera nào mở không được: app thử 3 lần (mở lần lượt từng c
 
 - Cắm thêm webcam: nó chỉ hiện trong danh sách chọn, **không tự chen vào lưới**. Lưới chỉ đổi khi bạn chọn nó cho một góc.
 - Lưới xếp theo **số góc** (Góc 1 → 4), không theo thứ tự cắm.
-  - **2 góc nằm theo chiều dài của khung**, như ô xem góc quay của Final Cut: khung ngang (laptop, TV) thì để cạnh nhau, khung dọc (iPad dựng đứng) thì trên dưới. Trên laptop đang mở menu, cạnh nhau làm mỗi hình nhỏ hơn xếp trên dưới một chút; ẩn menu (H) thì rộng ra; trên TV 16:9 hai cách to như nhau.
-  - 3 hoặc 4 góc thì **tự chọn số cột cho hình to nhất** theo khung, thường là 2 × 2.
-  - "Một hàng" thì xếp tất cả thành một hàng.
-  - **"Một góc lớn" (F) = ghim một góc**: góc đó lớn, các góc kia nhỏ bên cạnh (khung ngang: cột bên phải; khung dọc: hàng bên dưới). Bấm một góc nhỏ hay phím 1–4 để đổi góc được ghim; bấm vào góc lớn thì về lưới. App nhớ góc được ghim cả khi tải lại trang.
+  - **Lưới luôn cho hình to nhất (từ 9/12/2026)**: app thử mọi cách chia các góc (giữ thứ tự 1 → 4) thành hàng, các góc cùng chiều cao, và chọn cách mà hình phủ nhiều diện tích nhất của khung. Mỗi ô đúng **hình dạng của hình nó chứa**, đọc từ chính video: điện thoại dựng đứng là ô dọc 9:16, camera 16:9 hay 4:3 là ô ngang; xoay điện thoại thì ô đổi theo ngay. Không còn viền đen trong ô; chỗ trống chỉ còn quanh các ô.
+    - Ví dụ: màn siêu rộng 32:9 với 4 camera → một hàng; ultrawide 21:9 → 2 × 2; 4 điện thoại dựng đứng trên laptop → một hàng.
+    - **2 camera trên laptop đang mở menu → trên dưới**, vì mỗi hình cao hơn hẳn (khung 1172 × 982: tổng 836 nghìn px² so với 378 nghìn khi để cạnh nhau). Cạnh nhau kiểu Final Cut (quy tắc ngày 6/12) chỉ còn khi khung rộng hơn 16:9 (ultrawide, hoặc ẩn menu trên màn rộng), hoặc khi hai cách chênh dưới 1%. Muốn luôn cạnh nhau thì chọn **"Một hàng" (R)**.
+  - "Một hàng" thì xếp tất cả thành một hàng, to nhất có thể.
+  - **"Một góc lớn" (F) = ghim một góc**: góc đó lớn, các góc kia cao bằng một phần ba, đặt bên cạnh (cột) hoặc bên dưới (hàng), tuỳ chỗ nào cho góc lớn to hơn. Bấm một góc nhỏ hay phím 1–4 để đổi góc được ghim; bấm vào góc lớn thì về lưới. App nhớ góc được ghim cả khi tải lại trang.
 - Điền vào một góc số nhỏ hơn thì các góc sau dịch xuống một ô (ví dụ đang dùng Góc 1, 2, 4 thì Góc 4 nằm ô thứ ba; thêm Góc 3 thì Góc 4 dời sang ô thứ tư).
 - Rút một webcam đang dùng: ô của nó **giữ nguyên chỗ** (màn hình đen, ghi "không thấy (đã rút?)"), các góc khác không xê dịch. Cắm lại thì hình tự về.
 
@@ -160,7 +161,7 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | File | Việc |
 |---|---|
 | `js/strings.js` | Registry chữ hiện trên màn hình, EN + VI ngang nhau |
-| `js/layouts.js` | Registry bố cục và độ phân giải, `arrange()` tính lưới |
+| `js/layouts.js` | Registry bố cục và độ phân giải; `arrange()` tính chỗ và cỡ (px) từng góc cho hình to nhất, mỗi ô đúng hình dạng video |
 | `js/store.js` | Một state, một đường ghi (`dispatch`). Nhật ký sinh từ chuỗi action |
 | `js/media.js` | Mở/đóng camera và micro cho khớp state (mỗi camera một stream, một stream micro) |
 | `js/recorder.js` | Ghi một buổi: các góc đã chọn, tiếng, cả màn hình, khung xương, rồi nhật ký; mọi phần cùng một nhịp, cùng đồng hồ |
@@ -173,7 +174,7 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `js/joint-picker.js` | Bộ chọn khớp bằng hình (hình người như trong gương + hình bàn tay), vẽ từ registry khung xương và registry góc |
 | `js/meter.js` | Thanh mức tiếng micro (đọc thẳng từ luồng tiếng, không qua state) |
 | `js/panel.js` | Bảng điều khiển (thu gọn được), dựng một lần từ các registry; `update()` chỉ đổi chữ, giá trị, lớp |
-| `js/stage.js` | Sân khấu: mỗi góc một ô (video + lớp vẽ + nhãn), xếp theo `arrange()` |
+| `js/stage.js` | Sân khấu: mỗi góc một ô (video + lớp vẽ + nhãn), đặt theo `arrange()`; tính lại khi khung đổi cỡ hay hình đổi dạng (xoay điện thoại) |
 | `js/overlay.js` | Vẽ khung xương YOLO và bàn tay MediaPipe lên một góc |
 | `js/keys.js` | Registry phím tắt |
 | `js/dom.js` | Hàm dựng phần tử và thanh trượt dùng chung (kéo = xem trước, không ghi nhật ký; thả = ghi) |
@@ -210,7 +211,7 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `tools/hands_check.mjs` | Kiểm hai chiều phần gộp bàn tay bị tìm ra hai lần, và không có gì bịa bên từ khung trước; chạy bằng Node, không cần trình duyệt |
 | `tools/smoke.mjs` | Test khói trong Chrome headless với camera và micro GIẢ: ghi, chụp, kiểm từng file, console sạch (ĐẠT / TRƯỢT) |
 | `tools/phones_smoke.mjs` | Test điện thoại làm camera: máy tính + tối đa 4 cửa sổ điện thoại (camera giả), đọc lại cả hai mã QR, một điện thoại nối bằng đường đọc mã bằng camera, ghi, ngắt hai chiều, console sạch; `SHOTS=<thư mục>` lưu ảnh màn hình |
-| `tools/layout_check.mjs` | Kiểm hai chiều cách xếp lưới (2 góc theo chiều dài khung, góc ghim + góc nhỏ, 2 × 2, một hàng) |
+| `tools/layout_check.mjs` | Kiểm hai chiều cách xếp: lưới cho diện tích lớn nhất (so với mọi cách chia hàng, tính lại độc lập; vét cạn 9 cỡ màn hình × mọi cách trộn hình ngang/dọc), ô đúng hình video, trong khung, không chồng, đúng thứ tự; bộ kiểm tự bắt được cách xếp nhỏ hơn; góc ghim, một hàng, một góc |
 | `tools/link_check.mjs` | Kiểm hai chiều mã kết nối (đủ giá trị, dựng lại đúng, mã cắt / khác phiên bản bị từ chối) |
 | `tools/vendor_qrcode.sh` | Lấy lại thư viện vẽ mã QR |
 | `tools/stamp.mjs` | Dấu phiên bản: viết vùng SINH RA giữa `stamp:begin` … `stamp:end` trong `index.html` và `phone.html` (mỗi file js/css `?v=` 8 ký tự sha-256 nội dung, import map, `<meta name="build">`). Chạy sau khi sửa bất kỳ file js/css nào; `--check` báo file nào chưa đóng dấu; `--self-test` tự thử hai chiều. Không phủ: file thư viện tự tải (wasm của MediaPipe, model), chỉ đổi khi vendor lại |

@@ -14,7 +14,7 @@ import { allNames, micNames } from "./names.js";
 import { palette } from "./palettes.js";
 import { eachMini, screenMini } from "./minis.js";
 
-export function buildCaptureBox({ dispatch, getState, onSnapViews, onSnapScreen, onRecord, stageAspect, canRecord, canSave, recWhat, clock }) {
+export function buildCaptureBox({ dispatch, getState, onSnapViews, onSnapScreen, onRecord, stageAspect, viewAspects, canRecord, canSave, recWhat, clock }) {
   const pic = { each: el("div", { class: "cappic" }), screen: el("div", { class: "cappic" }) };
   const head = { each: el("b"), screen: el("b") };
   const sub = { each: el("span", { class: "capsub" }), screen: el("span", { class: "capsub" }) };
@@ -44,11 +44,13 @@ export function buildCaptureBox({ dispatch, getState, onSnapViews, onSnapScreen,
     const act = activeSlots(s);
     const names = allNames(s);
     const aspect = Math.round(stageAspect() * 10) / 10;
-    const key = [act.join(","), s.recViews.join(","), s.layout, effectiveFocus(s), aspect, s.poseOn, s.palette].join("|");
+    const aspects = viewAspects();
+    const key = [act.join(","), s.recViews.join(","), s.layout, effectiveFocus(s), aspect, s.poseOn, s.palette,
+      act.map((i) => (aspects[i] || 0).toFixed(2)).join(",")].join("|");
     if (key !== picKey) {
       picKey = key;
-      pic.each.replaceChildren(eachMini(act, s.recViews));
-      pic.screen.replaceChildren(screenMini(s.layout, act.length ? act : [0], effectiveFocus(s), aspect, { pose: s.poseOn, pal: palette(s.palette) }));
+      pic.each.replaceChildren(eachMini(act, s.recViews, aspects));
+      pic.screen.replaceChildren(screenMini(s.layout, act.length ? act : [0], effectiveFocus(s), aspect, { pose: s.poseOn, pal: palette(s.palette), aspects }));
     }
     head.each.textContent = t("cap_each", L);
     sub.each.textContent = t("cap_each_sub", L);
