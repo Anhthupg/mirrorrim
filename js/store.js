@@ -13,9 +13,10 @@ import { ANGLE_IDS, DEFAULT_ANGLES, needsHands } from "./angles.js";
 
 const SAVE_KEY = `${APP.slug}.v1`;
 const KEEP = ["lang", "slots", "layout", "focus", "mirror", "res", "sideOpen", "adjust", "camSettings", "poseMinConf", "detector",
-  "mic", "recViews", "recScreen", "palette", "anglesOn", "angleSel", "angleViews", "secClosed"]; // remembered
+  "mic", "recViews", "recScreen", "palette", "anglesOn", "angleSel", "angleViews", "secClosed", "memKey", "gestureOn"]; // remembered
 const LOGGED = new Set(["slot", "pick", "layout", "mirror", "screen", "res", "present", "rec", "adjust", "camSet", "camReset", "pose",
-  "addSource", "dropSource", "sourceInfo", "hands", "poseConf", "detector", "mic", "palette", "snap", "angles", "angleSel", "angleView"]);
+  "addSource", "dropSource", "sourceInfo", "hands", "poseConf", "detector", "mic", "palette", "snap", "angles", "angleSel", "angleView",
+  "mem", "memSave", "memSaved", "memKey", "gesture"]);
 
 const initial = {
   lang: "vi",
@@ -53,6 +54,13 @@ const initial = {
   folderName: null, // name of the folder recordings and snapshots go to, once chosen (never saved: Chrome asks again after a reload)
   pairing: null, // while a phone is being connected (phone-link.js): {i, step: making|wait|connecting|link|error, url, local, err, scan}; never saved
   rec: null, // {stamp, at, parts: {views, audio, screen}} while recording
+  // "remember the last 90 seconds" (memory.js): what is kept lives there, not here (it changes many times a second)
+  memOn: false, // never saved: turning it on asks for the folder (Chrome needs a click for that after a reload)
+  memSaving: false,
+  memLast: null, // the last signal: {ms, via, off} (memory was off) or {ms, via, seconds, files, error}
+  memKey: "l", // the save key (a pedal is a keyboard: "Use a pedal…" learns the key it sends)
+  memLearn: null, // while learning the key: {taken: null | key already used by the app}
+  gestureOn: false, // the countdown gesture (gesture.js) saves too; it needs the skeleton detection
   notice: "",
   log: [],
 };
@@ -87,6 +95,8 @@ function load() {
     if (Array.isArray(saved.angleSel)) s.angleSel = saved.angleSel.filter((id) => ANGLE_IDS.has(id));
     if (Array.isArray(saved.angleViews) && saved.angleViews.length === MAX_VIEWS) s.angleViews = saved.angleViews.map(Boolean);
     if (Array.isArray(saved.secClosed)) s.secClosed = saved.secClosed.filter((x) => typeof x === "string");
+    if (typeof saved.memKey === "string" && saved.memKey.length >= 1 && saved.memKey.length <= 20) s.memKey = saved.memKey;
+    if (typeof saved.gestureOn === "boolean") s.gestureOn = saved.gestureOn;
   } catch { /* nothing saved yet */ }
   return s;
 }
@@ -231,6 +241,20 @@ function reduce(s, a) {
       return { ...s, rec: a.rec, notice: a.notice ?? s.notice };
     case "notice":
       return { ...s, notice: a.text };
+    case "mem":
+      return s.memOn === a.on ? s : { ...s, memOn: a.on, memSaving: a.on && s.memSaving };
+    case "memSave": // a signal (key, pedal, button, gesture): saved if memory is on; while a save runs, one more is ignored
+      if (!s.memOn) return { ...s, memLast: { ms: a.at, via: a.via, off: true } };
+      return s.memSaving ? s : { ...s, memSaving: true };
+    case "memSaved":
+      return { ...s, memSaving: false, memLast: { ms: a.at, via: a.via, seconds: a.seconds ?? null, files: a.files?.length ?? 0, error: a.error ?? null } };
+    case "memLearn":
+      return { ...s, memLearn: a.on ? { taken: a.taken ?? null } : null };
+    case "memKey":
+      return { ...s, memKey: a.key, memLearn: null };
+    case "gesture": // on: the skeleton detection on too (the gesture is seen by it)
+      if (s.gestureOn === a.on) return s;
+      return a.on ? withPose({ ...s, gestureOn: true }, false) : { ...s, gestureOn: false };
     default:
       return s;
   }

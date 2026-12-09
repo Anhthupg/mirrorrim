@@ -147,6 +147,7 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `…_links.jsonl` | Có điện thoại: mỗi điện thoại mỗi giây, hình đã tới ra sao (kích thước, khung/giây, khung bỏ, kbps, chờ bộ đệm, đi-về); dòng 1 giải thích trường | With phones: how each phone's picture arrived, once a second; line 1 explains the fields |
 | `…_log.json` | Nhật ký thao tác + `recording.files` (start_ms, stop_ms từng file) | Event log + `recording.files` (each file's start_ms, stop_ms) |
 | `…_snap_view1_<camera>.png`, `…_snap_screen.png` | Ảnh chụp (gốc từng góc; cả màn hình) | Snapshots (each view's own picture; the whole screen) |
+| `…_last90s_…` | **Lưu 90 giây vừa qua** (mục ⟲): cùng các loại file trên (góc, tiếng, cả màn hình, khung xương, đường truyền), nhật ký có `clip` | **The last 90 seconds** (⟲): the same kinds of files, log with `clip` |
 
 **Một đồng hồ / One clock.** `ms` = mili giây từ lúc mở trang (`performance.now()`, không nhảy khi đồng hồ máy được chỉnh); giờ thật = `page_opened + ms`. Nhật ký, `start_ms` / `stop_ms` của mọi file và mọi dòng khung xương đều dùng nó. Đo ngày 6/12: độ dài file góc và file tiếng khớp `stop_ms − start_ms` trong khoảng 15–60 ms; riêng file cả màn hình, sự kiện "bắt đầu" của Chrome đến trễ ~300 ms so với khung đầu, nên nhật ký có thêm `start_call_ms` (lúc mọi phần được bật cùng một nhịp). Muốn khớp chính xác từng khung giữa các file: vỗ tay một cái lúc bắt đầu. / *`ms` = milliseconds since the page opened; the log, every file's start/stop and every skeleton line use it. Measured: view and sound files match `stop_ms − start_ms` within 15–60 ms; the screen file's start event came ~300 ms late, hence `start_call_ms`. For frame-exact sync, clap once at the start.*
 
@@ -154,7 +155,25 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 
 **Thời lượng file .webm / .webm duration.** Chrome ghi .webm không có thời lượng và mục lục (ffprobe: `duration=N/A`): phát được, nhưng vài phần mềm tua chậm hoặc không biết file dài bao lâu. Sửa sau buổi, không nén lại: `tools/remux.sh <thư mục>` (cần ffmpeg) → file `…_remux.webm` bên cạnh. Gói tiếng Opus đầu tiên (~0,06 s) ffmpeg báo "Error parsing Opus packet header": do Chrome, phần còn lại nguyên vẹn. / *Chrome writes .webm without duration or index; `tools/remux.sh <folder>` re-packs them without re-encoding.*
 
-**Menu trực quan (6/12/2026).** Mỗi mục có một ký hiệu (▣ nguồn hình, ▦ bố cục, ● chụp và quay, ♪ micro, ⌖ nhận diện, ∠ số đo góc); bấm tên mục để gập / mở (app nhớ). Giải thích dài nằm sau nút **ⓘ**, bấm là mở ngay tại chỗ (không mất chữ nào). Nút bố cục là hình thu nhỏ vẽ bằng chính hàm xếp lưới của sân khấu, với các góc đang dùng. Góc chưa có nguồn chỉ hiện danh sách chọn.
+## Nhớ 90 giây vừa qua / Remember the last 90 seconds (9/12/2026)
+
+Cứ chơi, cứ múa trước; thấy đáng giữ thì mới lưu. Bấm **⟲ Bật nhớ 90 giây** (mục ⟲ trong menu; lần đầu Chrome hỏi thư mục). Từ lúc đó app giữ **90 giây gần nhất** của những gì đang chọn ở "Chụp và quay" (từng góc sạch, tiếng, cả màn hình) và của khung xương, **chỉ trong bộ nhớ của tab này**. Dòng trạng thái ghi đang giữ gì, đã có bao nhiêu giây, tốn bao nhiêu MB. Ra dấu bằng một trong ba cách là 90 giây vừa qua được lưu thành các file `…_last90s_…` (cùng các loại file như một lần ghi, kèm nhật ký riêng); trên sân khấu hiện chữ lớn "Đang lưu…" rồi "✓ Đã lưu …", đọc được từ xa.
+
+1. **Phím lưu** (mặc định `L`) hoặc **bàn đạp lật trang**. Bàn đạp Bluetooth hay USB là một bàn phím: bấm **Gán bàn đạp / phím khác…** rồi đạp một lần, app nhớ phím đó (phím app đã dùng vào việc khác thì bị từ chối). Giữ phím chỉ lưu một lần. Chỉ chạy khi cửa sổ app đang ở trước.
+2. **Nút** ⤓ Lưu 90 giây vừa qua.
+3. **Cử chỉ đếm ngược**: hai cẳng tay bắt chéo chữ X trên đầu, giữ 3 giây. Một vòng lớn đếm 3, 2, 1 ở chỗ tay bắt chéo; bỏ tay ra trước khi hết là không lưu; lưu xong phải bỏ tay 1 giây mới lưu lại được. Cần nhận diện khung xương (bật cùng lúc).
+
+Nói thẳng / *Plainly:*
+- **Vì sao chữ X, không phải giơ tay**: giơ hai tay giữ yên trên đầu có trong múa (ballet: tay thế 5 *en haut*), dễ lưu nhầm. Chỗ bắt chéo phải ở trên **đỉnh đầu** (ước theo cỡ người, không phải ngang mắt), nên khoanh tay trước ngực hay bắt chéo trước mặt không tính. Lưu nhầm thì chỉ thêm file, không mất gì.
+- **Cử chỉ mới thử trên tư thế vẽ sẵn** (`tools/gesture_check.mjs`), **chưa thử với người thật trước camera**: model (YOLO, Holistic) thấy cẳng tay bắt chéo chắc tới đâu thì chưa đo.
+- Mỗi file bắt đầu ở khung chính ngay trước mốc "90 giây trước khi ra dấu": dài hơn 90 giây tới khoảng 1 giây, **không bao giờ ngắn hơn**, trừ khi bật nhớ chưa đủ 90 giây (khi đó lưu phần đang có, chữ trên sân khấu và nhật ký nói rõ bao nhiêu). File bắt đầu ở 0; giờ thật của khung đầu và cuối ở `clip.files[].start_ms / stop_ms` trong nhật ký, cùng đồng hồ với mọi thứ khác; `signal_ms` = lúc ra dấu, `gesture_from_ms` = lúc bắt đầu giữ cử chỉ (đoạn từ đó tới `signal_ms` là lúc đang làm cử chỉ).
+- Nhớ là **ghi thêm một lần nữa** mọi phần đang chọn, ở chế độ nền: tốn máy hơn, và tốn bộ nhớ. Đo trong Chrome headless với 2 camera giả 1280 × 720 + tiếng + cả màn hình: **30 MB cho 90 giây** (các file lưu ra tổng 29 MB). Camera thật, hình nhiều chi tiết thì nhiều hơn; dòng trạng thái luôn ghi số thật. Tắt nhớ là xoá hết.
+- Cách làm: mỗi phần một MediaRecorder với `videoKeyFrameIntervalDuration: 1000` (khung chính mỗi giây). Không có tuỳ chọn này Chrome ít tạo khung chính, nên không bỏ được phần cũ (đo 9/12: 7 giây chỉ có 2 cụm). Các cụm WebM nằm trong `js/webm-ring.js`; cụm cũ hơn 92 giây thì bỏ (dư 2 giây để file không bao giờ ngắn hơn 90 giây; đo được: không có phần dư, file cả màn hình của một lần thử 10 giây chỉ dài 9,96 giây); khi lưu, thời gian các cụm dời về 0. Hình canvas (cả màn hình) Chrome ghi thành nhóm khối (BlockGroup) có kênh trong suốt: khung chính = nhóm không trỏ về khung trước.
+- **Đã thử**: `tools/memory_smoke.mjs`, Chrome headless, camera và micro giả, với 10 giây và với 90 giây thật. Kiểm: phím khi nhớ đang tắt, gán bàn đạp (G bị từ chối, → được nhận), lưu bằng →, mỗi file bắt đầu ở 0 bằng khung chính, đủ độ dài, giải nén không lỗi, phát được trong Chrome; ghi thường cùng lúc vẫn đủ file; console sạch.
+
+*Turn on ⟲ "Remember the last 90 seconds": the app keeps the last 90 seconds of every part chosen under "Photos and video" (and the skeleton) in this tab's memory only. Give a signal — the save key (`L`, or any key a page-turning pedal sends: "Use a pedal…" learns it), the button, or the countdown gesture (forearms crossed in an X above the head, held 3 s; a ring counts down; letting go cancels) — and the last 90 seconds are saved as `…_last90s_…` files with their own log. Files start at a key frame, are up to ~1 s longer and never shorter than 90 s. The X was chosen because arms held up above the head occur in dance (ballet's fifth en haut). The gesture is tested on drawn poses only, not yet on real people in front of a camera.*
+
+**Menu trực quan (6/12/2026).** Mỗi mục có một ký hiệu (▣ nguồn hình, ▦ bố cục, ● chụp và quay, ⟲ nhớ 90 giây, ♪ micro, ⌖ nhận diện, ∠ số đo góc); bấm tên mục để gập / mở (app nhớ). Giải thích dài nằm sau nút **ⓘ**, bấm là mở ngay tại chỗ (không mất chữ nào). Nút bố cục là hình thu nhỏ vẽ bằng chính hàm xếp lưới của sân khấu, với các góc đang dùng. Góc chưa có nguồn chỉ hiện danh sách chọn.
 
 ## Cấu trúc (không build, không framework)
 
@@ -165,6 +184,10 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `js/store.js` | Một state, một đường ghi (`dispatch`). Nhật ký sinh từ chuỗi action |
 | `js/media.js` | Mở/đóng camera và micro cho khớp state (mỗi camera một stream, một stream micro) |
 | `js/recorder.js` | Ghi một buổi: các góc đã chọn, tiếng, cả màn hình, khung xương, rồi nhật ký; mọi phần cùng một nhịp, cùng đồng hồ |
+| `js/memory.js` | Nhớ 90 giây vừa qua: mỗi phần đang chọn một bộ ghi nền (khung chính mỗi giây), giữ dòng khung xương / đường truyền, lưu ra thư mục khi có dấu |
+| `js/webm-ring.js` | Giữ N giây cuối của một file WebM đang ghi (luôn bắt đầu ở cụm có khung chính; đọc cả SimpleBlock lẫn BlockGroup), cắt ra file đầy đủ bắt đầu ở 0; thuần, chạy được trong Node |
+| `js/memory-box.js` | Mục ⟲ trong menu: bật/tắt, trạng thái sống (giây, MB), nút lưu, phím / bàn đạp, cử chỉ (hình vẽ từ registry), lần lưu cuối |
+| `js/gesture.js` | Registry cử chỉ (chữ X trên đầu) + bộ đếm giữ 3 giây (hụt dưới 0,5 s không tính; lưu xong bỏ tay 1 s mới bắt lại) |
 | `js/clock.js` | MỘT đồng hồ của buổi (`ms` từ lúc mở trang) |
 | `js/folder.js` | MỘT thư mục lưu (ghi hình, ảnh chụp, khung xương); thư mục bị xoá thì lần sau hỏi lại |
 | `js/skeleton-log.js` | File khung xương thô (JSONL): phần đầu giải thích trường + mỗi khung một dòng |
@@ -175,8 +198,8 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `js/meter.js` | Thanh mức tiếng micro (đọc thẳng từ luồng tiếng, không qua state) |
 | `js/panel.js` | Bảng điều khiển (thu gọn được), dựng một lần từ các registry; `update()` chỉ đổi chữ, giá trị, lớp |
 | `js/stage.js` | Sân khấu: mỗi góc một ô (video + lớp vẽ + nhãn), đặt theo `arrange()`; tính lại khi khung đổi cỡ hay hình đổi dạng (xoay điện thoại) |
-| `js/overlay.js` | Vẽ khung xương YOLO và bàn tay MediaPipe lên một góc |
-| `js/keys.js` | Registry phím tắt |
+| `js/overlay.js` | Vẽ khung xương YOLO và bàn tay MediaPipe lên một góc; vòng đếm ngược của cử chỉ |
+| `js/keys.js` | Registry phím tắt; phím lưu 90 giây đổi được (học phím bàn đạp gửi, từ chối phím đã dùng) |
 | `js/dom.js` | Hàm dựng phần tử và thanh trượt dùng chung (kéo = xem trước, không ghi nhật ký; thả = ghi) |
 | `js/boot-guard.js` | Có lỗi thì hiện chữ đỏ trên trang thay vì trang trắng; `?reset=1` xoá cài đặt đã lưu |
 | `serve.py` | Máy chủ trên máy, không cho Chrome lưu đệm |
@@ -213,15 +236,21 @@ Mọi file của một lần ghi có cùng dấu giờ `mirrorrim_<giờ>_…` v
 | `tools/phones_smoke.mjs` | Test điện thoại làm camera: máy tính + tối đa 4 cửa sổ điện thoại (camera giả), đọc lại cả hai mã QR, một điện thoại nối bằng đường đọc mã bằng camera, ghi, ngắt hai chiều, console sạch; `SHOTS=<thư mục>` lưu ảnh màn hình |
 | `tools/layout_check.mjs` | Kiểm hai chiều cách xếp: lưới cho diện tích lớn nhất (so với mọi cách chia hàng, tính lại độc lập; vét cạn 9 cỡ màn hình × mọi cách trộn hình ngang/dọc), ô đúng hình video, trong khung, không chồng, đúng thứ tự; bộ kiểm tự bắt được cách xếp nhỏ hơn; góc ghim, một hàng, một góc |
 | `tools/link_check.mjs` | Kiểm hai chiều mã kết nối (đủ giá trị, dựng lại đúng, mã cắt / khác phiên bản bị từ chối) |
+| `tools/webm_ring_check.mjs` | Kiểm `webm-ring.js` trên file WebM dựng từng byte: byte tới từng mẩu vẫn cùng kết quả, phần giữ mở bằng khung chính, cắt ra bắt đầu ở 0 và giữ khoảng cách khung, BlockGroup, chỉ tiếng, hình + tiếng; chưa có khung chính thì không cắt; thêm một file .webm thật nếu đưa vào |
+| `tools/gesture_check.mjs` | Kiểm cử chỉ trên tư thế vẽ sẵn (COCO 17 và MediaPipe 33): chữ X trên đầu thì thấy; tay thế 5 ballet, khoanh tay, bắt chéo trước mặt, khuỷu không chắc, không thấy đầu thì không; đếm 3 giây, hụt ngắn / dài, không lưu hai lần, bắt lại sau khi bỏ tay |
+| `tools/memory_smoke.mjs` | Test nhớ 90 giây trong Chrome headless (camera và micro giả): phím khi tắt, gán bàn đạp, lưu, từng file (bắt đầu ở 0, khung chính, không ngắn hơn, giải nén không lỗi, phát được), nhật ký, ghi thường cùng lúc, console sạch |
+| `tools/cdp.mjs` | Phần chung của test trình duyệt (Chrome headless, camera / micro giả, thư mục giả, lấy file ra). `smoke.mjs` và `phones_smoke.mjs` còn bản riêng: chuyển sang khi sửa tới |
 | `tools/vendor_qrcode.sh` | Lấy lại thư viện vẽ mã QR |
 | `tools/stamp.mjs` | Dấu phiên bản: viết vùng SINH RA giữa `stamp:begin` … `stamp:end` trong `index.html` và `phone.html` (mỗi file js/css `?v=` 8 ký tự sha-256 nội dung, import map, `<meta name="build">`). Chạy sau khi sửa bất kỳ file js/css nào; `--check` báo file nào chưa đóng dấu; `--self-test` tự thử hai chiều. Không phủ: file thư viện tự tải (wasm của MediaPipe, model), chỉ đổi khi vendor lại |
 | `.githooks/pre-commit` | Chặn commit khi trang chưa đóng dấu (`stamp.mjs --check`). Bật một lần cho mỗi bản sao: `git config core.hooksPath .githooks` |
 
 Sau khi sửa file js/css: `node tools/stamp.mjs` (hook pre-commit nhắc nếu quên).
 
-Kiểm: `python3 tools/no_emoji.py` · `node tools/stamp.mjs --check` · `node tools/stamp.mjs --self-test` · `node tools/hands_check.mjs` · `node tools/handedness_check.mjs --self-test` · `node tools/angles_check.mjs` · `node tools/link_check.mjs` · `node tools/layout_check.mjs` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` · `node tools/phones_smoke.mjs [số điện thoại 1–4] [địa chỉ]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
+Kiểm: `python3 tools/no_emoji.py` · `node tools/stamp.mjs --check` · `node tools/stamp.mjs --self-test` · `node tools/hands_check.mjs` · `node tools/handedness_check.mjs --self-test` · `node tools/angles_check.mjs` · `node tools/link_check.mjs` · `node tools/layout_check.mjs` · `node tools/webm_ring_check.mjs` · `node tools/gesture_check.mjs` · `node tools/memory_smoke.mjs [giây giữ, mặc định 10; 90 = thật] [địa chỉ]` · `node tools/smoke.mjs [số camera 1–4] [địa chỉ, mặc định http://127.0.0.1:8770/]` · `node tools/phones_smoke.mjs [số điện thoại 1–4] [địa chỉ]` (cần Node 22+, Chrome; camera và micro giả, không đụng thiết bị thật)
 
 ## Còn làm tiếp
+
+- Cử chỉ chữ X với người thật trước camera (YOLO và Holistic, nhiều góc nhìn): đo tỉ lệ thấy đúng, thời gian tới lúc lưu, lưu nhầm trong một buổi múa / chơi đàn thật.
 
 - Điện thoại thật: thử 1 rồi 4 điện thoại trên Wi-Fi thật (đo khung/giây, độ trễ bộ đệm, máy có nóng không sau 30 phút).
 - Điện thoại tự ghi hình gốc chất lượng đầy đủ trong lúc gửi hình xem trực tiếp, rồi gửi file sang máy tính sau buổi qua cùng kênh dữ liệu (kèm độ lệch đồng hồ đo được), để số liệu nghiên cứu không phụ thuộc Wi-Fi.

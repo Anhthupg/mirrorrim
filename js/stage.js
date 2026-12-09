@@ -11,10 +11,27 @@ import * as overlay from "./overlay.js";
 import { APP } from "./brand.js";
 import { palette } from "./palettes.js";
 import { measure } from "./angles.js";
+import { ms } from "./clock.js";
+import { KEEP_MS } from "./memory.js";
+
+const TOAST_MS = 4000; // how long a "saved" message stays
+
+// The stage message about saving the last 90 seconds: [text, class] or ["", ""].
+function toastText(s) {
+  const L = s.lang;
+  if (s.memSaving) return [t("mem_t_saving", L, { n: Math.round(KEEP_MS / 1000) }), "busy"];
+  const M = s.memLast;
+  if (!M || ms() - M.ms > TOAST_MS) return ["", ""];
+  if (M.off) return [t("mem_t_off", L), "error"];
+  if (M.error) return [t("mem_t_error", L, { why: M.error }), "error"];
+  if (M.seconds === null) return ["", ""];
+  return [t(M.seconds < KEEP_MS / 1000 - 1 ? "mem_t_short" : "mem_t_saved", L, { s: Math.round(M.seconds), n: M.files }), "ok"];
+}
 
 const viewFilter = (a) => (a.bright === 100 && a.contrast === 100 ? "none" : `brightness(${a.bright}%) contrast(${a.contrast}%)`);
 
-export function buildStage(root, { dispatch, getState, getStream, onShape = () => {} }) {
+// getCue(i) → the countdown gesture's ring for view i (gesture.js tracker cue()), or null.
+export function buildStage(root, { dispatch, getState, getStream, onShape = () => {}, getCue = () => null }) {
   const stage = el("main", { class: "stage" });
   const tiles = Array.from({ length: MAX_VIEWS }, (_, i) => {
     const v = el("video", { autoplay: "", playsinline: "" });
@@ -28,9 +45,13 @@ export function buildStage(root, { dispatch, getState, getStream, onShape = () =
     return { tile, v, canvas, cap, capName };
   });
   const black = el("div", { class: "black" });
+  // A large message across the stage when the last 90 seconds are being saved or were saved (memory.js): the player may
+  // be far from the screen, with the menu hidden.
+  const toast = el("div", { class: "toast" });
+  let toastTimer = null;
   const emptyText = el("p");
   const empty = el("div", { class: "empty" }, el("img", { class: "logo", src: "logo.svg", alt: APP.name }), emptyText);
-  stage.append(black, empty);
+  stage.append(black, empty, toast);
   root.append(stage);
   new ResizeObserver(() => update(getState())).observe(stage); // the layout depends on the stage size
 
@@ -67,6 +88,12 @@ export function buildStage(root, { dispatch, getState, getStream, onShape = () =
     black.hidden = s.screenOn;
     empty.hidden = act.length > 0;
     emptyText.textContent = t("empty_stage", s.lang);
+    const [text, cls] = toastText(s);
+    toast.hidden = !text;
+    toast.textContent = text;
+    toast.className = `toast ${cls}`;
+    clearTimeout(toastTimer);
+    if (text && !s.memSaving) toastTimer = setTimeout(() => update(getState()), TOAST_MS - (ms() - s.memLast.ms) + 50);
     if (!s.poseOn) clearPose();
     const key = [aspect().toFixed(1), ...act.map((i) => (aspects[i] || 0).toFixed(2))].join("|");
     if (key !== shapeKey) { shapeKey = key; onShape(); } // the menu's pictures follow the stage's and the views' shapes
@@ -84,7 +111,7 @@ export function buildStage(root, { dispatch, getState, getStream, onShape = () =
     if (!s.poseOn) return overlay.clear(tiles[i].canvas);
     const angles = s.anglesOn && s.angleViews[i] ? measure(people, hands, s.angleSel, s.poseMinConf) : [];
     overlay.draw(tiles[i].canvas, tiles[i].tile.getBoundingClientRect(), { people, hands, vw, vh, minConf: s.poseMinConf,
-      pal: palette(s.palette), angles, mirror: shownMirrored(s, i) });
+      pal: palette(s.palette), angles, mirror: shownMirrored(s, i), cue: getCue(i) });
   }
 
   function clearPose() {

@@ -16,12 +16,17 @@ import * as skeletonLog from "./skeleton-log.js";
 import * as linksLog from "./links-log.js";
 import { ms } from "./clock.js";
 
-// Formats, best first: the first one this Chrome supports is used (the log says which).
-const FORMATS = {
+// Formats, best first: the first one this Chrome supports is used (the log says which). Shared with the "last 90
+// seconds" memory (memory.js), so both save the same kinds of files.
+export const FORMATS = {
   view: { mimes: ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"] },
   audio: { mimes: ["audio/webm;codecs=opus", "audio/webm"], opts: { audioBitsPerSecond: 192000 } },
   screen: { mimes: ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"] },
 };
+
+// A part's words in its file name: view → "view2_<camera>", sound → "audio_<microphone>", whole screen → "screen".
+// Shared with memory.js.
+export const partWords = (p) => (p.kind === "view" ? [`view${p.view}`, p.name] : p.kind === "audio" ? ["audio", p.name] : ["screen"]);
 
 let session = null; // {stamp, parts: [...], skeleton: writer|null, links: writer|null}
 
@@ -39,10 +44,10 @@ export async function start({ views, audio, screen }) {
   await folder.folder();
   const stamp = folder.stamp();
   const plan = [
-    ...views.map((v) => ({ kind: "view", view: v.view, name: v.name, stream: v.stream, file: folder.fileName(stamp, [`view${v.view}`, v.name], "webm") })),
-    ...(audio ? [{ kind: "audio", name: audio.name, stream: audio.stream, file: folder.fileName(stamp, ["audio", audio.name], "webm") }] : []),
-    ...(screen ? [{ kind: "screen", stream: screen.stream, frame: `${screen.width}x${screen.height}`, file: folder.fileName(stamp, ["screen"], "webm") }] : []),
-  ];
+    ...views.map((v) => ({ kind: "view", view: v.view, name: v.name, stream: v.stream })),
+    ...(audio ? [{ kind: "audio", name: audio.name, stream: audio.stream }] : []),
+    ...(screen ? [{ kind: "screen", stream: screen.stream, frame: `${screen.width}x${screen.height}` }] : []),
+  ].map((p) => ({ ...p, file: folder.fileName(stamp, partWords(p), "webm") }));
   const parts = [];
   try {
     for (const p of plan) {

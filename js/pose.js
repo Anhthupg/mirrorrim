@@ -57,9 +57,11 @@ export function start({ getTargets, draw, onStatus, onResult }) {
         const at = ms();
         const r = await d.mod.detect(v, T.i, opts);
         if (!alive()) break;
-        draw(T.i, r.people, v.videoWidth, v.videoHeight, opts.hands ? r.hands : []);
+        // the result first (files, memory, the countdown gesture), then the drawing, so a countdown ring is drawn
+        // with the frame that moved it
         onResult?.({ ms: at, i: T.i, det: id, model: d.label, w: v.videoWidth, h: v.videoHeight, people: r.people,
           hands: r.hands, handsSearched: opts.hands && r.handsFresh });
+        draw(T.i, r.people, v.videoWidth, v.videoHeight, opts.hands ? r.hands : []);
         if (opts.hands) handsMax = Math.max(handsMax, r.hands.length);
       } catch (e) {
         onStatus({ state: "error", name: e.message || e.name });

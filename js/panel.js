@@ -16,11 +16,12 @@ import { meter } from "./meter.js";
 import { buildJointPicker } from "./joint-picker.js";
 import { buildPhonePair } from "./phone-pair.js";
 import { buildCaptureBox } from "./capture-box.js";
+import { buildMemoryBox } from "./memory-box.js";
 import { layoutMini } from "./minis.js";
 import { APP, BUILD } from "./brand.js";
 
 // Sections of the menu, in order: symbol + title key (plain Unicode symbols, no emoji).
-const SECTIONS = { src: "▣", layout: "▦", capture: "●", mic: "♪", pose: "⌖", angles: "∠" };
+const SECTIONS = { src: "▣", layout: "▦", capture: "●", mem: "⟲", mic: "♪", pose: "⌖", angles: "∠" };
 
 const SHARE_PICK = "pick:share"; // list entry that asks Chrome for a screen/window instead of naming a camera
 const PHONE_PICK = "pick:phone"; // list entry that starts connecting a phone to this view (phone-link.js)
@@ -221,6 +222,7 @@ export function buildPanel(root, api) {
   // ---- photos and video (capture-box.js), the folder, the log ----
   const capture = buildCaptureBox({ dispatch, getState, onSnapViews: api.onSnapViews, onSnapScreen: api.onSnapScreen, onRecord: api.onRecord,
     stageAspect: api.stageAspect, viewAspects: api.viewAspects, canRecord: api.canRecord, canSave: api.canSave, recWhat, clock });
+  const memBox = buildMemoryBox({ dispatch, getState, onMemory: api.onMemory, onMemSave: api.onMemSave, memInfo: api.memInfo, label });
   const folderInfo = el("p", { class: "muted small" });
   const logBtn = el("button", { onclick: api.onExportLog });
   const sourceLink = el("a", { class: "small", href: APP.source, target: "_blank", rel: "noopener" });
@@ -234,6 +236,7 @@ export function buildPanel(root, api) {
     section("layout", ["hint_click"], el("div", { class: "lays" }, ...layoutBtns.map((x) => x.btn)), screenBtn,
       el("div", { class: "row2" }, presentBtn, fullBtn)),
     section("capture", ["rec_clean", "pose_note", "folder_hint"], capture.el, folderInfo, logBtn),
+    section("mem", ["mem_note", "mem_note2"], memBox.el),
     section("mic", ["mic_note"], micAllow, micSel, micSt, micMeter.row),
     section("pose", [], el("div", { class: "row2" }, poseBtn, handsBtn),
       ...label("det_head", [], detNote), el("div", { class: "seg" }, ...detBtns),
@@ -360,6 +363,7 @@ export function buildPanel(root, api) {
     micMeter.run(s.micStatus.state === "live");
 
     capture.update(s);
+    memBox.update(s);
     groups.forEach((g) => { // folded sections
       const closed = s.secClosed.includes(g.id);
       g.bodyEl.hidden = closed;
@@ -373,6 +377,6 @@ export function buildPanel(root, api) {
     buildLine.textContent = BUILD ? t("build", L, { id: BUILD }) : t("build_unknown", L);
   }
 
-  setInterval(() => { if (getState().rec) update(getState()); }, 1000); // recording clock
+  setInterval(() => { if (getState().rec || getState().memOn) update(getState()); }, 1000); // recording clock; what memory holds
   return { update };
 }

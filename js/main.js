@@ -10,6 +10,8 @@ import * as composite from "./composite.js";
 import * as skeletonLog from "./skeleton-log.js";
 import * as phoneLink from "./phone-link.js";
 import * as qrScan from "./qr-scan.js";
+import * as memory from "./memory.js";
+import { GESTURES, tracker } from "./gesture.js";
 import { buildPanel } from "./panel.js";
 import { buildStage } from "./stage.js";
 import { bindKeys } from "./keys.js";
@@ -19,9 +21,9 @@ import { PAGE_OPENED, ms } from "./clock.js";
 import { APP, BUILD } from "./brand.js";
 import { t } from "./strings.js";
 
-// The event log document. recording = {stamp, start_call_ms, stop_call_ms, files} when saved at the end of a recording
-// (every file's start_ms / stop_ms on the same clock).
-function logDocument(recording = null) {
+// The event log document. extra = {recording: {stamp, start_call_ms, stop_call_ms, files}} when saved at the end of a
+// recording, {clip: {…}} when the last 90 seconds are saved (memory.js); every file's start_ms / stop_ms on the same clock.
+function logDocument(extra = {}) {
   const s = getState();
   const names = allNames(s);
   const mics = micNames(s);
@@ -32,7 +34,7 @@ function logDocument(recording = null) {
     saved: new Date().toISOString(),
     note: "ms = milliseconds since the page opened: one clock for this log, every recorded file (start_ms, stop_ms) and the skeleton file. Wall time = page_opened + ms.",
     note_vi: "ms = mili giây từ lúc mở trang: một đồng hồ cho nhật ký này, mọi file ghi (start_ms, stop_ms) và file khung xương. Giờ thật = page_opened + ms.",
-    ...(recording ? { recording } : {}),
+    ...extra,
     sources: [...s.devices.map((d) => ({ name: names[d.id], label: d.label })),
       ...Object.entries(s.extras).map(([id, x]) => ({ name: names[id], ...x })),
       ...s.mics.map((m) => ({ name: mics[m.id], label: m.label, microphone: true, chosen: m.id === s.mic }))],
@@ -101,13 +103,25 @@ const say = (e) => {
   dispatch({ type: "notice", text: `${t("error", L)}: ${why === `err_${e.name}` ? e.name || e.message : why}` });
 };
 
+// What "Photos and video" has chosen right now: the views (with a picture), the sound. One choice for recording and
+// for the 90-second memory.
+function chosen(s) {
+  const names = allNames(s);
+  const views = activeSlots(s).filter((i) => s.recViews[i])
+    .map((i) => ({ view: i + 1, id: s.slots[i], name: names[s.slots[i]], stream: media.getStream(s.slots[i]) }))
+    .filter((v) => v.stream);
+  const micStream = s.micStatus.state === "live" ? media.getMic() : null;
+  const audio = micStream ? { name: micNames(s)[s.mic], stream: micStream } : null;
+  return { views, audio, micStream };
+}
+
 let screenRec = null; // the whole-screen canvas stream while recording
 async function onRecord() {
   const s = getState();
   if (s.rec) {
     dispatch({ type: "rec", rec: null, action: "stop" });
     try {
-      const n = await rec.stop(logDocument);
+      const n = await rec.stop((recording) => logDocument({ recording }));
       dispatch({ type: "notice", text: t("saved", getState().lang, { n }) });
     } catch (e) {
       say(e);
@@ -117,12 +131,7 @@ async function onRecord() {
     }
     return;
   }
-  const names = allNames(s);
-  const views = activeSlots(s).filter((i) => s.recViews[i])
-    .map((i) => ({ view: i + 1, name: names[s.slots[i]], stream: media.getStream(s.slots[i]) }))
-    .filter((v) => v.stream);
-  const micStream = s.micStatus.state === "live" ? media.getMic() : null;
-  const audio = micStream ? { name: micNames(s)[s.mic], stream: micStream } : null;
+  const { views, audio, micStream } = chosen(s);
   if (!views.length && !s.recScreen && !audio) return dispatch({ type: "notice", text: t("rec_nothing", s.lang) });
   try {
     let screen = null;
@@ -138,6 +147,55 @@ async function onRecord() {
   } catch (e) {
     screenRec?.stop();
     screenRec = null;
+    say(e);
+  }
+}
+
+// ---- remember the last 90 seconds (memory.js) ----
+// Turning it on asks for the folder first (needs this click), so a pedal or the gesture can save later without one.
+let memScreen = null; // the whole-screen canvas stream the memory records, if chosen: {comp, micId, stream}
+function stopMemScreen() {
+  memScreen?.comp.stop();
+  memScreen = null;
+}
+async function onMemory() {
+  if (getState().memOn) {
+    memory.stop();
+    stopMemScreen();
+    return dispatch({ type: "mem", on: false });
+  }
+  try {
+    await showFolder();
+  } catch (e) {
+    return say(e);
+  }
+  memory.start();
+  dispatch({ type: "mem", on: true });
+}
+// The parts to remember, from the same choice as a recording (kept as long as their source is the same).
+function memParts(s) {
+  const { views, audio, micStream } = chosen(s);
+  const out = views.map((v) => ({ key: `view${v.view}:${v.id}`, kind: "view", view: v.view, name: v.name, stream: v.stream }));
+  if (audio) out.push({ key: `audio:${s.mic}`, kind: "audio", name: audio.name, stream: audio.stream });
+  if (s.recScreen) {
+    const micId = micStream?.getAudioTracks()[0]?.id || "";
+    if (!memScreen || memScreen.micId !== micId) {
+      stopMemScreen();
+      const comp = composite.stream(stage.scene);
+      memScreen = { comp, micId, stream: new MediaStream([...comp.stream.getVideoTracks(), ...(micStream ? micStream.getAudioTracks() : [])]) };
+    }
+    out.push({ key: "screen", kind: "screen", stream: memScreen.stream, frame: `${memScreen.comp.width}x${memScreen.comp.height}` });
+  } else stopMemScreen();
+  return out;
+}
+async function saveMemory({ at, via, gesture_from_ms = null }) {
+  try {
+    const c = await memory.save({ at, via, gesture_from_ms, logText: (clip) => logDocument({ clip }) });
+    if (!c) return;
+    const files = c.files.filter((f) => f.file).map((f) => f.file);
+    dispatch({ type: "memSaved", at: ms(), via, seconds: c.seconds, files: [...files, c.log] });
+  } catch (e) {
+    dispatch({ type: "memSaved", at: ms(), via, error: e.name || "error" });
     say(e);
   }
 }
@@ -191,15 +249,19 @@ const root = document.getElementById("app");
 let stageRef = null;
 const panel = buildPanel(root, {
   dispatch, getState, onAllow, onAllowMic, onShare, onRecord, onExportLog, onSnapViews, onSnapScreen,
+  onMemory, memInfo: memory.info, onMemSave: () => dispatch({ type: "memSave", via: "button", at: ms() }),
   stageAspect: () => (stageRef ? stageRef.aspect() : 16 / 10), // the stage is built just below
   viewAspects: () => (stageRef ? stageRef.viewAspects() : {}), // each view's picture shape, for the menu's pictures
   onPhone, onPairAnswer: phoneLink.acceptAnswer, onPairCancel: phoneLink.cancelPairing, getScanStream: qrScan.stream, canScan: qrScan.can,
   canRecord: rec.canRecord(), canSave: folder.canSave(), getMic: media.getMic,
   onReopen: (id) => media.reopen(id, getState(), dispatch),
 });
-const stage = buildStage(root, { dispatch, getState, getStream: media.getStream, onShape: () => panel.update(getState()) });
+// The countdown gesture (gesture.js): followed over every detection result; its ring is drawn on the views.
+const gesture = tracker(GESTURES[0]);
+const stage = buildStage(root, { dispatch, getState, getStream: media.getStream, onShape: () => panel.update(getState()),
+  getCue: (i) => (getState().gestureOn ? gesture.cue(i, ms()) : null) });
 stageRef = stage;
-phoneLink.init({ dispatch, getState, line: rec.links });
+phoneLink.init({ dispatch, getState, line: (l) => { rec.links(l); memory.line("links", l); } });
 bindKeys(getState, dispatch);
 
 // Pose detection follows state: the engine (pose.js) runs while poseOn and loads the chosen model itself.
@@ -219,11 +281,17 @@ async function syncHands(s) {
     handsLoading = false;
   }
 }
-// While recording, every detected frame also goes to the raw skeleton file.
+// Every detected frame: to the raw skeleton file while recording, to the memory while it is on, to the gesture.
 function onPoseResult(r) {
-  if (!rec.active()) return;
   const s = getState();
-  rec.skeleton(skeletonLog.line(r, allNames(s)[s.slots[r.i]] || null));
+  if (rec.active() || memory.isOn()) {
+    const line = skeletonLog.line(r, allNames(s)[s.slots[r.i]] || null);
+    rec.skeleton(line);
+    memory.line("skeleton", line);
+  }
+  if (!s.gestureOn) return;
+  const g = gesture.feed(r.i, r.ms, r.people, s.poseMinConf);
+  if (g.fire) dispatch({ type: "memSave", via: "gesture", at: g.at, gesture_from_ms: g.start });
 }
 function syncPose(s) {
   if (s.poseOn && !poseRunning) {
@@ -252,7 +320,10 @@ subscribe((s, action) => {
     if (action.type === "camSet") media.syncCamera(action.id, now.camSettings[action.id], dispatch);
     if (action.type === "camReset") media.syncCamera(action.id, null, dispatch, true);
     syncHands(now); // keeps pose.opts in line with state first
-    if (["pose", "hands", "angles", "angleSel"].includes(action.type)) syncPose(now);
+    if (["pose", "hands", "angles", "angleSel", "gesture"].includes(action.type)) syncPose(now);
+    if (now.memOn) memory.sync(memParts(now)); // the chosen parts, their sources
+    if (action.type === "memSave" && now.memOn && now.memSaving) saveMemory(action);
+    if (action.type === "gesture" && !now.gestureOn) gesture.reset();
     if (action.type === "detector") stage.clearPose(); // old model's drawings
   });
 });

@@ -5,6 +5,7 @@
 // and shoulder in the picture; a hand found with no such body). Never a side the picture cannot show.
 // Joint angles (angles.js measure()) are drawn on top: an arc at the joint and the number of degrees in a small label.
 // The canvas is mirrored with the video by CSS, so labels are flipped back on mirrored views to stay readable.
+// A held gesture's countdown ring (gesture.js) is drawn last, on top of everything.
 // Visibility: every line and dot gets an outline first (two passes), and thickness grows with the size of the
 // view, so the drawing stays visible on light skin, wood and big screens.
 import { SKELETONS, HAND21, sideKnown } from "./skeletons.js";
@@ -15,7 +16,7 @@ export function clear(canvas) {
   canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
 }
 
-export function draw(canvas, box, { people, hands = [], vw, vh, minConf, pal, angles = [], mirror = false }) {
+export function draw(canvas, box, { people, hands = [], vw, vh, minConf, pal, angles = [], mirror = false, cue = null }) {
   const COLOR = pal;
   const dpr = window.devicePixelRatio || 1;
   const W = Math.round(box.width * dpr);
@@ -70,6 +71,40 @@ export function draw(canvas, box, { people, hands = [], vw, vh, minConf, pal, an
     }
   }
   drawAngles(ctx, angles, u, pal, mirror);
+  drawCue(ctx, cue, u, mirror);
+}
+
+// The countdown of a held gesture (gesture.js): a large ring where the forearms cross, filling as the pose is held,
+// the seconds left in the middle; a check mark once it has fired (until the pose is let go of). Big enough to read
+// from across a room.
+const CUE_FILL = "#ffffff";
+const CUE_DONE = "#4ade80";
+function drawCue(ctx, cue, u, mirror) {
+  if (!cue) return;
+  const R = 16 * u;
+  ctx.save();
+  ctx.translate(cue.x, cue.y);
+  if (mirror) ctx.scale(-1, 1); // the canvas is flipped by CSS: flip the number back
+  ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+  ctx.beginPath();
+  ctx.arc(0, 0, R + 3 * u, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 3 * u;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = cue.done ? CUE_DONE : CUE_FILL;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(0, 0, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, cue.frac));
+  ctx.stroke();
+  ctx.fillStyle = cue.done ? CUE_DONE : CUE_FILL;
+  ctx.font = `800 ${1.15 * R}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(cue.done ? "✓" : String(cue.left), 0, 0.06 * R);
+  ctx.restore();
 }
 
 const dir = (P, Q) => Math.atan2(Q[1] - P[1], Q[0] - P[0]);

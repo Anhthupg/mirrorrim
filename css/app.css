@@ -292,3 +292,28 @@ button.laybtn.on svg.mini .t .n { fill: var(--cyan); }
 button.laybtn .laypic { height: 52px; display: flex; align-items: center; justify-content: center; }
 button.laybtn svg.mini { height: 100%; width: auto; max-width: 100%; } /* a tall stage (iPad upright) keeps the pictures small */
 .foot .build { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; } /* the build id (tools/stamp.mjs) */
+
+/* ---------- remember the last 90 seconds (memory-box.js) and its message on the stage ---------- */
+.membox { display: flex; flex-direction: column; gap: 7px; }
+button.memtoggle { background: var(--raise); border-color: rgba(0, 208, 255, .45); color: var(--ink); }
+button.memtoggle.on { background: rgba(0, 208, 255, .16); border-color: var(--cyan); color: var(--ink); animation: memglow 2.4s ease-in-out infinite; }
+@keyframes memglow { 50% { box-shadow: 0 0 0 4px rgba(0, 208, 255, .18); } }
+.memlive { margin: 0; }
+.memlive.live { color: var(--cyan); }
+button.memsave { font-weight: 650; padding: 9px; }
+.memkeyrow { display: flex; align-items: center; gap: 8px; }
+kbd.memkey { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 9px; border: 1px solid var(--line);
+  border-bottom-width: 3px; border-radius: 7px; background: var(--raise); color: var(--ink); white-space: nowrap; }
+.memlearning { margin: 0; color: var(--cyan); }
+.warn { color: var(--orange); margin: 0; }
+.gest { display: flex; align-items: center; gap: 10px; }
+svg.gfig { width: 42px; height: 59px; flex: none; }
+svg.gfig line, svg.gfig circle { stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; fill: none; }
+.memlast { margin: 0; }
+.toast { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); z-index: 5; pointer-events: none;
+  padding: 14px 26px; border-radius: 14px; font-size: clamp(18px, 2.6vw, 34px); font-weight: 750; text-align: center;
+  width: max-content; max-width: calc(100% - 24px);
+  background: rgba(8, 14, 24, .88); border: 2px solid var(--line); color: var(--ink); }
+.toast.ok { border-color: var(--ok); color: #c9f7e2; }
+.toast.busy { border-color: var(--cyan); color: var(--ink); }
+.toast.error { border-color: var(--orange); color: #ffe2b8; }
