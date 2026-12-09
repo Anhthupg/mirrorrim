@@ -250,6 +250,8 @@ let stageRef = null;
 const panel = buildPanel(root, {
   dispatch, getState, onAllow, onAllowMic, onShare, onRecord, onExportLog, onSnapViews, onSnapScreen,
   onMemory, memInfo: memory.info, onMemSave: () => dispatch({ type: "memSave", via: "button", at: ms() }),
+  // the countdown gesture, per view: why it is not seen yet (gesture.js explain) and how bright the picture is
+  gestureNow: () => (getState().gestureOn && stageRef ? gesture.now(ms()).map((x) => ({ ...x, light: stageRef.brightness(x.i) })) : []),
   stageAspect: () => (stageRef ? stageRef.aspect() : 16 / 10), // the stage is built just below
   viewAspects: () => (stageRef ? stageRef.viewAspects() : {}), // each view's picture shape, for the menu's pictures
   onPhone, onPairAnswer: phoneLink.acceptAnswer, onPairCancel: phoneLink.cancelPairing, getScanStream: qrScan.stream, canScan: qrScan.can,

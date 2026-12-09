@@ -147,11 +147,27 @@ export function buildStage(root, { dispatch, getState, getStream, onShape = () =
     return new Promise((res) => c.toBlob(res, "image/png"));
   }
 
+  // Mean brightness (0–1, sRGB) of view i's picture right now, from a 32 × 18 copy; null without a picture. Measured
+  // for the gesture's "why not yet" line, so "too dark?" is answered with a number, not a guess.
+  const lum = document.createElement("canvas"); // not put in the page
+  lum.width = 32;
+  lum.height = 18;
+  const lumCtx = lum.getContext("2d", { willReadFrequently: true });
+  function brightness(i) {
+    const v = tiles[i].v;
+    if (!v.srcObject || !v.videoWidth) return null;
+    lumCtx.drawImage(v, 0, 0, 32, 18);
+    const d = lumCtx.getImageData(0, 0, 32, 18).data;
+    let sum = 0;
+    for (let k = 0; k < d.length; k += 4) sum += 0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2];
+    return sum / (d.length / 4) / 255;
+  }
+
   // The views' video elements on screen (for reading a phone's QR code from any of them).
   const videos = () => tiles.filter((T) => !T.tile.hidden && T.v.srcObject && T.v.videoWidth).map((T) => T.v);
 
   // The stage's shape (width / height), for the menu's pictures of layouts and of the whole screen.
   const aspect = () => { const b = stage.getBoundingClientRect(); return b.width && b.height ? b.width / b.height : 16 / 10; };
 
-  return { update, poseTargets, drawPose, clearPose, scene, frame, videos, aspect, viewAspects };
+  return { update, poseTargets, drawPose, clearPose, scene, frame, videos, aspect, viewAspects, brightness };
 }

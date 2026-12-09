@@ -10,12 +10,23 @@
 // threshold of the menu).
 // Measured on drawn test poses only (tools/gesture_check.mjs); how sure the models are about crossed forearms on real
 // people is not measured yet.
+// WHY it is not seen (9/12/2026, first real try: «dấu chữ x chắc đang tối quá không nhận?», the picture ended at the
+// shoulders): explain() says how far a person got (STEPS) and what is missing, with the model's own confidences and
+// the room left above the head, so the app SAYS why instead of anyone guessing (the menu's "Now" line;
+// tools/gesture_why.mjs on a saved skeleton file).
 import { SKELETONS } from "./skeletons.js";
 
 export const REARM_MS = 1000; // the pose let go of this long (in every view) before it can fire again
 export const GAP_MS = 500; // a view may miss the pose for this long (a frame the model was unsure of) without restarting
 
 const HEAD = ["nose", "left_eye", "right_eye", "left_ear", "right_ear"];
+const ARMS = ["left_elbow", "left_wrist", "right_elbow", "right_wrist"];
+// How far a person got towards the X, in order (the best person of a view is the one that got furthest).
+export const STEPS = ["no_person", "no_shoulders", "no_head", "no_arms", "not_crossed", "below_head", "ok"];
+// Room above the top of the head, in person sizes, below which the raised wrists are likely outside the picture: the
+// drawn X of tools/gesture_check.mjs has its wrists 0.4 of a size above the top of the head; 0.5 leaves a little margin.
+// A rough guide for the "move back" hint, not a measurement on people.
+export const ROOM_MIN = 0.5;
 
 // Do segments AB and CD cross? → the crossing point, or null.
 export function crossing(A, B, C, D) {
@@ -29,16 +40,20 @@ export function crossing(A, B, C, D) {
   return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [A[0] + t * r[0], A[1] + t * r[1]] : null;
 }
 
-// person = {fmt, kpts: [[x, y, conf]…]} in picture pixels (y down). → the point to draw the countdown at, or null.
-function xOverHead(p, minConf) {
+// person = {fmt, kpts: [[x, y, conf]…]} in picture pixels (y down). → {why (one of STEPS), at: the point to draw the
+// countdown at (why "ok" only), conf: the model's confidence for each elbow and wrist, missing: the arm points below
+// the threshold, room: space above the top of the head in person sizes (null until the head and shoulders are seen)}.
+export function explainX(p, minConf) {
   const names = SKELETONS[p.fmt]?.names;
-  if (!names) return null;
-  const pt = (n) => { const k = p.kpts[names.indexOf(n)]; return k && k[2] >= minConf ? k : null; };
-  const [le, lw, re, rw, ls, rs] = ["left_elbow", "left_wrist", "right_elbow", "right_wrist", "left_shoulder", "right_shoulder"].map(pt);
+  if (!names) return { why: "no_person" };
+  const raw = (n) => p.kpts[names.indexOf(n)];
+  const pt = (n) => { const k = raw(n); return k && k[2] >= minConf ? k : null; };
+  const conf = Object.fromEntries(ARMS.map((n) => [n, raw(n) ? Math.round(raw(n)[2] * 100) / 100 : 0]));
+  const ls = pt("left_shoulder");
+  const rs = pt("right_shoulder");
+  if (!ls || !rs) return { why: "no_shoulders", conf, room: null };
   const head = HEAD.map(pt).filter(Boolean);
-  if (!le || !lw || !re || !rw || !ls || !rs || !head.length) return null;
-  const X = crossing(le, lw, re, rw);
-  if (!X) return null;
+  if (!head.length) return { why: "no_head", conf, room: null };
   // "Above the head" = above the TOP of the head, not the eyes (forearms crossed in front of the face cross near the
   // eyes; tools/gesture_check.mjs "x_at_face"). The top of the head is about 0.3 of the person's size above the highest
   // head point seen; size = the larger of shoulder width and head-to-shoulders height (a camera from the side sees
@@ -46,7 +61,14 @@ function xOverHead(p, minConf) {
   const eyes = Math.min(...head.map((k) => k[1]));
   const size = Math.max(Math.hypot(ls[0] - rs[0], ls[1] - rs[1]), (ls[1] + rs[1]) / 2 - eyes);
   const top = eyes - 0.3 * size;
-  return X[1] < top && lw[1] < top && rw[1] < top ? { x: X[0], y: X[1] } : null;
+  const room = Math.round((top / size) * 100) / 100; // the picture's top edge is y = 0
+  const missing = ARMS.filter((n) => !pt(n));
+  if (missing.length) return { why: "no_arms", conf, missing, room };
+  const [le, lw, re, rw] = ARMS.map(pt);
+  const X = crossing(le, lw, re, rw);
+  if (!X) return { why: "not_crossed", conf, room };
+  if (!(X[1] < top && lw[1] < top && rw[1] < top)) return { why: "below_head", conf, room };
+  return { why: "ok", at: { x: X[0], y: X[1] }, conf, room };
 }
 
 // A small drawing of the gesture for the menu (viewBox 0 0 40 56): points and lines, built into SVG by the panel.
@@ -54,7 +76,7 @@ export const GESTURES = [{
   id: "x_over_head",
   key: "g_x_over_head", // words in strings.js
   holdMs: 3000,
-  test: xOverHead,
+  explain: explainX,
   figure: { // the forearms cross at (20, 6.7), well above the head (top at 15)
     head: [20, 19, 4],
     lines: [[[20, 23], [20, 40]], [[12, 27], [28, 27]], [[12, 27], [7, 17]], [[28, 27], [33, 17]], [[7, 17], [26, 2]],
@@ -62,15 +84,29 @@ export const GESTURES = [{
   },
 }];
 
-// Follows one gesture across the views. feed() for every detection result of a view; cue() for the drawing.
+// The furthest any of a view's people got (explain() of each), or "no_person".
+export function best(g, people, minConf) {
+  let b = { why: "no_person" };
+  for (const p of people) {
+    const e = g.explain(p, minConf);
+    if (STEPS.indexOf(e.why) > STEPS.indexOf(b.why)) b = e;
+  }
+  return b;
+}
+
+// Follows one gesture across the views. feed() for every detection result of a view; cue() for the drawing; now() for
+// the menu's "why not yet" line.
 export function tracker(g) {
   const views = new Map(); // view → {start, last, at}
+  const seen = new Map(); // view → the last explain() result, with its ms
   let armed = true;
   let lastHeld = -Infinity; // the last time the pose was seen in any view
   return {
     // i = view, ms = when the frame was taken, people = the view's people. → {fire, start, at} when it fires.
     feed(i, ms, people, minConf) {
-      const hit = people.map((p) => g.test(p, minConf)).find(Boolean) || null;
+      const b = best(g, people, minConf);
+      seen.set(i, { ...b, ms });
+      const hit = b.why === "ok" ? b.at : null;
       let v = views.get(i);
       if (hit) {
         if (!v || ms - v.last > GAP_MS) v = { start: ms };
@@ -97,6 +133,10 @@ export function tracker(g) {
       const held = Math.min(g.holdMs, Math.max(0, v.last - v.start));
       return { x: v.at.x, y: v.at.y, frac: armed ? held / g.holdMs : 1, left: Math.max(1, Math.ceil((g.holdMs - held) / 1000)), done: !armed };
     },
-    reset() { views.clear(); armed = true; lastHeld = -Infinity; },
+    // Each view's last result, if seen in the last 1.5 s: [{i, why, conf, missing, room, ms}].
+    now(nowMs) {
+      return [...seen.entries()].filter(([, e]) => nowMs - e.ms <= 1500).sort(([a], [b]) => a - b).map(([i, e]) => ({ i, ...e }));
+    },
+    reset() { views.clear(); seen.clear(); armed = true; lastHeld = -Infinity; },
   };
 }

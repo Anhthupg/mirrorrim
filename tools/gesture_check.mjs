@@ -8,12 +8,13 @@
 // gap does; holding on after it fired does not fire again; let go 1 s, then 3 s more fires again; two views count
 // separately. These are drawn poses: how sure the models are about crossed forearms on real people is NOT measured
 // here. Prints ĐẠT / TRƯỢT per check; exit 1 if any fails.
-import { GESTURES, tracker, crossing } from "../js/gesture.js";
+import { GESTURES, tracker, crossing, best, ROOM_MIN } from "../js/gesture.js";
 import { SKELETONS } from "../js/skeletons.js";
 
 const results = [];
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "ĐẠT  " : "TRƯỢT"} ${name}${detail ? " · " + detail : ""}`); };
 const G = GESTURES.find((g) => g.id === "x_over_head");
+G.test = (p, c) => G.explain(p, c).at || null; // the checks below ask "seen or not"
 
 // A standing person; the player's left is on the picture's right (facing the camera).
 const BODY = {
@@ -50,6 +51,30 @@ for (const fmt of ["coco17", "mp33"]) {
   const noHead = person(fmt, ARMS.x_over_head, { unsure: SKELETONS[fmt].names.filter((n) => /nose|eye|ear/.test(n)) });
   check(`${fmt}: chữ X mà không thấy đầu → không tính (không biết "trên đầu")`, G.test(noHead, 0.5) === null);
 }
+
+// ---- why not (the menu's "Now" line) ----
+const why = (people, c = 0.5) => best(G, people, c);
+check("lý do: không có người → no_person", why([]).why === "no_person");
+check("lý do: vai không chắc → no_shoulders", why([person("coco17", ARMS.x_over_head, { unsure: ["left_shoulder"] })]).why === "no_shoulders");
+check("lý do: không thấy đầu → no_head", why([person("coco17", ARMS.x_over_head, { unsure: ["nose", "left_eye", "right_eye", "left_ear", "right_ear"] })]).why === "no_head");
+const noWrists = why([person("coco17", ARMS.x_over_head, { unsure: ["left_wrist", "right_wrist"] })]);
+check("lý do: cổ tay không chắc → no_arms, kể đúng hai cổ tay, kèm độ tin cậy 0.2", noWrists.why === "no_arms"
+  && JSON.stringify(noWrists.missing) === JSON.stringify(["left_wrist", "right_wrist"]) && noWrists.conf.left_wrist === 0.2 && noWrists.conf.left_elbow === 0.9, JSON.stringify(noWrists));
+check("lý do: tay thế 5 → not_crossed; khoanh tay → below_head; chữ X → ok", why([person("coco17", ARMS.fifth_en_haut)]).why === "not_crossed"
+  && why([person("coco17", ARMS.folded_on_chest)]).why === "below_head" && why([person("coco17", ARMS.x_over_head)]).why === "ok");
+check("nhiều người: lấy người tiến xa nhất (X thắng khoanh tay)", why([person("coco17", ARMS.folded_on_chest), person("coco17", ARMS.x_over_head)]).why === "ok");
+// room above the head: the drawn person has the top of the head at y 60 and size 100 → 0.6; the same person moved
+// 40 px up (head near the picture's top edge, as when sitting close under a laptop camera) → 0.2
+const up = (pp, dy) => ({ ...pp, kpts: pp.kpts.map(([x, y, c]) => [x, y - dy, c]) });
+const roomFar = why([person("coco17", ARMS.arms_down)]).room;
+const roomNear = why([up(person("coco17", ARMS.arms_down), 40)]).room;
+check(`chỗ trên đầu: người đứng xa đỉnh khung → ${roomFar} ≥ ${ROOM_MIN}; đầu sát đỉnh khung → ${roomNear} < ${ROOM_MIN} (gợi ý lùi xa)`, roomFar >= ROOM_MIN && roomNear < ROOM_MIN);
+const tn = tracker(G);
+tn.feed(0, 1000, [person("coco17", ARMS.fifth_en_haut)], 0.5);
+tn.feed(1, 1100, [], 0.5);
+const nw = tn.now(1200);
+check("now(): mỗi góc một dòng, theo thứ tự góc, cũ hơn 1,5 s thì bỏ", nw.length === 2 && nw[0].i === 0 && nw[0].why === "not_crossed" && nw[1].why === "no_person" && tn.now(2700).length === 0,
+  JSON.stringify(nw.map((x) => [x.i, x.why])));
 
 // ---- the countdown ----
 const X = [person("coco17", ARMS.x_over_head)];

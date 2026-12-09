@@ -1,11 +1,13 @@
 // "Remember the last 90 seconds" in the menu (memory.js): on / off; what is kept right now (once a second: which parts,
 // how many seconds of 90, how much memory); the save button; the save key and "Use a pedal…" (keys.js learns the key a
-// pedal sends); the countdown gesture (gesture.js) with its drawing (from the registry's figure); the last save.
+// pedal sends); the countdown gesture (gesture.js) with its drawing (from the registry's figure) and, once a second,
+// why it is not seen yet in each view (the model's confidences, room above the head, the picture's brightness); the
+// last save.
 // Built once; update(state) changes texts and classes only.
 import { el, svg } from "./dom.js";
 import { t } from "./strings.js";
 import { keyLabel } from "./keys.js";
-import { GESTURES } from "./gesture.js";
+import { GESTURES, ROOM_MIN } from "./gesture.js";
 import { PAGE_OPENED } from "./clock.js";
 import { KEEP_MS } from "./memory.js";
 
@@ -31,7 +33,17 @@ function what(info, s, L) {
 const wallTime = (ms, L) => new Date(Date.parse(PAGE_OPENED) + ms).toLocaleTimeString(L === "vi" ? "vi-VN" : "en-GB");
 
 // label(key, notes) = the panel's small label with its own ⓘ note: [label element, note box].
-export function buildMemoryBox({ dispatch, getState, onMemory, onMemSave, memInfo, label }) {
+// One view's "why not yet" line: {i, why, conf, missing, room, light}.
+function whyLine(x, s, L) {
+  const num = (v) => (L === "vi" ? v.toFixed(2).replace(".", ",") : v.toFixed(2));
+  const parts = (x.missing || []).map((n) => `${t(`pt_${n}`, L)} ${num(x.conf[n])}`).join(", ");
+  const bits = [t(`g_${x.why}`, L, { n: x.i + 1, parts, min: num(s.poseMinConf) })];
+  if (x.room !== null && x.room !== undefined && x.room < ROOM_MIN) bits.push(t("g_room", L));
+  if (x.light !== null && x.light !== undefined) bits.push(t("g_light", L, { p: Math.round(x.light * 100) }));
+  return bits.join(" · ");
+}
+
+export function buildMemoryBox({ dispatch, getState, onMemory, onMemSave, memInfo, gestureNow, label }) {
   const toggle = el("button", { class: "big memtoggle", onclick: onMemory });
   const live = el("p", { class: "muted small memlive" });
   const save = el("button", { class: "memsave", onclick: onMemSave });
@@ -41,11 +53,12 @@ export function buildMemoryBox({ dispatch, getState, onMemory, onMemSave, memInf
   const gName = el("span", { class: "small" });
   const gBtn = el("button", { onclick: () => dispatch({ type: "gesture", on: !getState().gestureOn }) });
   const gWarn = el("p", { class: "small warn" });
+  const gNow = el("div", { class: "gnow small" });
   const last = el("p", { class: "muted small memlast" });
   const root = el("div", { class: "membox" },
     toggle, live, save,
     ...label("mem_key_head", ["mem_key_note"]), el("div", { class: "memkeyrow" }, keyNow, learn), learning,
-    ...label("mem_gesture_head", ["gesture_note"]), el("div", { class: "gest" }, figure(G.figure), gName), gBtn, gWarn,
+    ...label("mem_gesture_head", ["gesture_note"]), el("div", { class: "gest" }, figure(G.figure), gName), gBtn, gWarn, gNow,
     last);
 
   function update(s) {
@@ -75,6 +88,12 @@ export function buildMemoryBox({ dispatch, getState, onMemory, onMemSave, memInf
     gBtn.classList.toggle("on", s.gestureOn);
     gWarn.hidden = !(s.gestureOn && !s.poseOn);
     gWarn.textContent = t("gesture_needs_pose", L);
+    gNow.hidden = !(s.gestureOn && s.poseOn);
+    if (!gNow.hidden) {
+      const now = gestureNow();
+      gNow.replaceChildren(el("b", {}, t("g_now_head", L)),
+        ...(now.length ? now.map((x) => el("p", { class: x.why === "ok" ? "ok" : "" }, whyLine(x, s, L))) : [el("p", {}, t("g_now_none", L))]));
+    }
     const M = s.memLast;
     const via = M ? t(`via_${M.via}`, L) : "";
     last.hidden = !M;

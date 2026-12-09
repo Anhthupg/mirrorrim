@@ -222,7 +222,8 @@ export function buildPanel(root, api) {
   // ---- photos and video (capture-box.js), the folder, the log ----
   const capture = buildCaptureBox({ dispatch, getState, onSnapViews: api.onSnapViews, onSnapScreen: api.onSnapScreen, onRecord: api.onRecord,
     stageAspect: api.stageAspect, viewAspects: api.viewAspects, canRecord: api.canRecord, canSave: api.canSave, recWhat, clock });
-  const memBox = buildMemoryBox({ dispatch, getState, onMemory: api.onMemory, onMemSave: api.onMemSave, memInfo: api.memInfo, label });
+  const memBox = buildMemoryBox({ dispatch, getState, onMemory: api.onMemory, onMemSave: api.onMemSave, memInfo: api.memInfo,
+    gestureNow: api.gestureNow, label });
   const folderInfo = el("p", { class: "muted small" });
   const logBtn = el("button", { onclick: api.onExportLog });
   const sourceLink = el("a", { class: "small", href: APP.source, target: "_blank", rel: "noopener" });
@@ -377,6 +378,6 @@ export function buildPanel(root, api) {
     buildLine.textContent = BUILD ? t("build", L, { id: BUILD }) : t("build_unknown", L);
   }
 
-  setInterval(() => { if (getState().rec || getState().memOn) update(getState()); }, 1000); // recording clock; what memory holds
+  setInterval(() => { const s = getState(); if (s.rec || s.memOn || s.gestureOn) update(s); }, 1000); // recording clock; memory; the gesture's "now"
   return { update };
 }

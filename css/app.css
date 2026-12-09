@@ -317,3 +317,6 @@ svg.gfig line, svg.gfig circle { stroke: var(--ink); stroke-width: 2.6; stroke-l
 .toast.ok { border-color: var(--ok); color: #c9f7e2; }
 .toast.busy { border-color: var(--cyan); color: var(--ink); }
 .toast.error { border-color: var(--orange); color: #ffe2b8; }
+.gnow { display: flex; flex-direction: column; gap: 3px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
+.gnow p { margin: 0; }
+.gnow p.ok { color: var(--ok); font-weight: 650; }

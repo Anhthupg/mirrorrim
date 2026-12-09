@@ -11,7 +11,8 @@
 // key frame, decodes without error (ffmpeg), lasts the kept seconds (at most ~1.2 s more, never less); the log's
 // start_ms / stop_ms sit at the signal minus the kept seconds; the skeleton lines fall inside; a saved view plays in
 // Chrome. The gesture cannot be made by a fake camera: its rules are checked by tools/gesture_check.mjs; here only
-// that turning it on turns the skeleton on. Prints ĐẠT / TRƯỢT; exit 1 if any fails. Needs Node 22+, Chrome, ffmpeg.
+// that turning it on keeps the skeleton on and the menu's "now" line says, per view, that no person is seen (with the
+// picture's measured brightness). Prints ĐẠT / TRƯỢT; exit 1 if any fails. Needs Node 22+, Chrome, ffmpeg.
 import { execFileSync } from "node:child_process";
 import { readFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -89,6 +90,10 @@ await sleep(3000);
 await ev(`document.querySelector(".gest + button").click()`);
 await sleep(300);
 check("bật cử chỉ: nút đổi, nhận diện vẫn bật, không cảnh báo", /Đang bật|on ·/.test(await text(".gest + button")) && !(await shown(".membox .warn")) && (await ev(`document.querySelector("button.on")?.length !== 0`)));
+await sleep(2200); // the menu's "now" line is refreshed once a second
+const gnow = await text(".gnow");
+// a fake camera shows a test pattern, no person: each view says so, with its measured brightness
+check("dòng \"Lúc này\": mỗi góc nói chưa thấy người, kèm độ sáng đo được", /Góc 1: chưa thấy người · độ sáng \d+%/.test(gnow) && /Góc 2: chưa thấy người · độ sáng \d+%/.test(gnow), gnow);
 await ev(`document.querySelector(".memtoggle").click()`);
 await sleep(500);
 check("tắt nhớ: không còn giữ gì", /Đang tắt|Off/.test(await text(".memlive")), await text(".memlive"));
