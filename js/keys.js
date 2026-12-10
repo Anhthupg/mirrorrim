@@ -26,13 +26,25 @@ const NAMED = { " ": "Space", arrowright: "→", arrowleft: "←", arrowup: "↑
   enter: "Enter", tab: "Tab", backspace: "⌫", home: "Home", end: "End" };
 export const keyLabel = (k) => NAMED[k] ?? (k.length === 1 ? k.toUpperCase() : k);
 
+// Typing text (the phone code box): keys are letters there, never commands.
+const typing = (t) => !!t && (t.closest("textarea") || (t.matches("input") && !["range", "checkbox", "radio", "button"].includes(t.type)));
+
 export function bindKeys(getState, dispatch) {
+  // The save key works wherever the focus is, except while typing text: after choosing in a list or dragging a slider
+  // the focus stays there, and a pedal's → or Page Down would otherwise move that list or slider instead of saving
+  // (9/12/2026, found while answering «pedal bluetooth nào?»). Space on a focused button or box clicks it on key UP, so
+  // that is held back too.
+  document.addEventListener("keyup", (e) => {
+    const tgt = e.target instanceof Element ? e.target : null;
+    if (!typing(tgt) && !getState().memLearn && e.key.toLowerCase() === getState().memKey) e.preventDefault();
+  });
   document.addEventListener("keydown", (e) => {
     const tgt = e.target instanceof Element ? e.target : null;
-    if (tgt?.closest("select, input, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (typing(tgt) || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (["shift", "control", "alt", "meta", "capslock"].includes(k)) return;
     const s = getState();
+    const inControl = !!tgt?.closest("select, input"); // a list, slider or box has the focus: only the save key acts
     if (s.memLearn) { // the next key becomes the save key (Escape cancels)
       e.preventDefault();
       if (e.repeat) return;
@@ -46,7 +58,7 @@ export function bindKeys(getState, dispatch) {
       return;
     }
     const make = MAP.get(k);
-    if (!make) return;
+    if (!make || inControl) return;
     dispatch(make(s));
     e.preventDefault();
   });

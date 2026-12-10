@@ -44,6 +44,25 @@ await sleep(400);
 check("phím lưu khi nhớ đang tắt → báo trên sân khấu, không lưu gì", /tắt|off/i.test(await text(".toast")) && (await shown(".toast")) && /tắt|off/i.test(await text(".memlast")),
   `${await text(".toast")} | ${await text(".memlast")}`);
 
+// 1b) the save key acts even when a list or slider has the focus (a pedal's key must not move them), never while typing text
+const lastMs = () => ev(`import("./js/store.js").then((m) => m.getState().memLast?.ms ?? null)`);
+const keyOn = (sel, k) => ev(`(() => { const t = document.querySelector(${JSON.stringify(sel)}); t.focus();
+  const e = new KeyboardEvent("keydown", { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true }); t.dispatchEvent(e); return e.defaultPrevented; })()`);
+let m0 = await lastMs();
+const prevSel = await keyOn("select.camsel", "l");
+await sleep(200);
+const m1 = await lastMs();
+const prevRange = await keyOn("input[type=range]", "l");
+await sleep(200);
+const m2 = await lastMs();
+check("phím lưu khi đang chọn ở danh sách hay thanh trượt: vẫn ra dấu, danh sách / thanh trượt không nhận phím", prevSel && prevRange && m1 !== m0 && m2 !== m1, `${m0} → ${m1} → ${m2}`);
+// a text box (the phone code box is only in the page while pairing: the test puts a plain one in for this check)
+await ev(`(() => { if (!document.querySelector("input.paste")) { const i = document.createElement("input"); i.type = "text"; i.className = "paste"; document.body.append(i); } })()`);
+const typed = await keyOn("input.paste", "l");
+await sleep(200);
+check("đang gõ chữ (ô dán mã): phím lưu là chữ, không ra dấu", !typed && (await lastMs()) === m2);
+await ev(`document.activeElement.blur()`);
+
 // 2) on: the folder is asked at this click
 await ev(`document.querySelector(".memtoggle").click()`, { gesture: true });
 await sleep(1500);
