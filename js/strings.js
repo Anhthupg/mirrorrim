@@ -50,6 +50,8 @@ export const STRINGS = {
   missing: { en: "not plugged in (unplugged?) · its view keeps its place; plug it in again and the picture comes back", vi: "không thấy (đã rút?) · ô vẫn giữ chỗ; cắm lại là hình tự về" },
   missing_hidden: { en: "not plugged in · not shown until it is plugged in", vi: "không thấy (chưa cắm?) · không hiện cho tới khi cắm vào" },
   cam_word: { en: "the camera", vi: "camera" },
+  opt_gone: { en: "{name} · not plugged in (unplugged?)", vi: "{name} · không thấy (đã rút?)" },
+  opt_remembered: { en: "camera remembered from last time · not plugged in", vi: "camera nhớ từ lần trước · chưa cắm" },
   tile_missing: {
     en: "View {n}: {name} is not seen (unplugged?). Plug it in again and the picture comes back; not using it: choose “(not used)” for view {n} in the menu.",
     vi: "Góc {n}: không thấy {name} (đã rút?). Cắm lại là hình tự về; không dùng nữa thì chọn “(không dùng)” ở góc {n} trong menu.",

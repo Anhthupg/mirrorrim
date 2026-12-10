@@ -108,7 +108,7 @@ Camera nào mở không được: app thử 3 lần (mở lần lượt từng c
   - **"Một góc lớn" (F) = ghim một góc**: góc đó lớn, các góc kia cao bằng một phần ba, đặt bên cạnh (cột) hoặc bên dưới (hàng), tuỳ chỗ nào cho góc lớn to hơn. Bấm một góc nhỏ hay phím 1–4 để đổi góc được ghim; bấm vào góc lớn thì về lưới. App nhớ góc được ghim cả khi tải lại trang.
 - Điền vào một góc số nhỏ hơn thì các góc sau dịch xuống một ô (ví dụ đang dùng Góc 1, 2, 4 thì Góc 4 nằm ô thứ ba; thêm Góc 3 thì Góc 4 dời sang ô thứ tư).
 - Rút một webcam đang dùng: ô của nó **giữ nguyên chỗ** (màn hình đen, trên ô ghi tên camera, "không thấy (đã rút?)" và cách bỏ góc đó), các góc khác không xê dịch. Cắm lại thì hình tự về.
-- Camera **chỉ nhớ từ lần trước** mà lần này không cắm thì **không chiếm ô nào** (9/12/2026: «sao 1 camera mà vẫn 2 ô?»): menu của góc đó ghi "không thấy (chưa cắm?)", cắm vào là góc hiện ra. Giữ chỗ chỉ dành cho camera đã thấy trong lần mở trang này.
+- Camera **chỉ nhớ từ lần trước** mà lần này không cắm thì **không chiếm ô nào** (9/12/2026: «sao 1 camera mà vẫn 2 ô?»): menu của góc đó ghi "không thấy (chưa cắm?)", cắm vào là góc hiện ra. Giữ chỗ chỉ dành cho camera đã thấy trong lần mở trang này. Danh sách camera của góc đó vẫn hiện camera ấy là đang chọn ("camera nhớ từ lần trước · chưa cắm"), nên chọn **(không dùng)** là bỏ hẳn được (trước đây danh sách hiện sẵn "(không dùng)" trong khi góc vẫn giữ camera, nên chọn lại không có tác dụng).
 
 ## Điện thoại làm camera / Phones as cameras
 

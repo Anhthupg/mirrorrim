@@ -28,6 +28,13 @@ await sleep(5000);
 const st2 = await ev(`document.querySelectorAll(".slot .st")[1]?.textContent || ""`);
 check("camera chỉ nhớ từ lần trước, không cắm: không chiếm ô", (await tiles()) === 1, `${await tiles()} ô`);
 check("menu góc 2 nói camera chưa cắm", /không thấy \(chưa cắm\?\)|not plugged in/.test(st2), st2);
+// the view's list shows the remembered camera as chosen (not "(not used)"), and "(not used)" really drops it
+const selText = await ev(`(() => { const s = document.querySelectorAll(".slot select.camsel")[1]; return s.options[s.selectedIndex].textContent; })()`);
+check("danh sách góc 2 hiện camera đã nhớ (không phải \"(không dùng)\")", /nhớ từ lần trước/.test(selText), selText);
+await ev(`(() => { const s = document.querySelectorAll(".slot select.camsel")[1]; s.value = ""; s.dispatchEvent(new Event("change")); })()`);
+await sleep(500);
+const st2b = await ev(`document.querySelectorAll(".slot .st")[1]?.textContent || ""`);
+check("chọn \"(không dùng)\": góc 2 bỏ hẳn, menu hết báo", st2b === "" && (await ev(`JSON.parse(localStorage.getItem("mirrorrim.v1")).slots[1]`)) === null, st2b);
 
 // unplugged during the session: the device list loses it
 const name = await ev(`document.querySelector(".tile .cap span")?.textContent || ""`);
@@ -36,6 +43,8 @@ await sleep(800);
 const miss = await ev(`(() => { const m = document.querySelector(".tile .miss"); return m && !m.hidden ? m.textContent : ""; })()`);
 check("rút giữa buổi: ô giữ chỗ", (await tiles()) === 1);
 check("rút giữa buổi: trên ô ghi tên camera và cách bỏ góc", miss.includes(name) && /Góc 1: không thấy/.test(miss) && /không dùng/.test(miss), miss);
+const sel1 = await ev(`(() => { const s = document.querySelectorAll(".slot select.camsel")[0]; return s.options[s.selectedIndex].textContent; })()`);
+check("rút giữa buổi: danh sách góc 1 vẫn chọn camera đó, ghi không thấy", sel1.includes(name) && /không thấy/.test(sel1), sel1);
 check("rút giữa buổi: tên vẫn ở nhãn của ô", (await ev(`document.querySelector(".tile .cap span")?.textContent || ""`)) === name, name);
 
 // plugged in again

@@ -131,7 +131,7 @@ export function buildPanel(root, api) {
     const name = el("span", { class: "slotname" });
     const st = el("span", { class: "st" });
     const retry = el("button", { class: "mini retry", onclick: () => { const id = getState().slots[i]; if (id) api.onReopen(id); } });
-    const sel = el("select", { onchange: (e) => {
+    const sel = el("select", { class: "camsel", onchange: (e) => {
       const v = e.target.value;
       if (v !== SHARE_PICK && v !== PHONE_PICK) return dispatch({ type: "slot", i, id: v || null });
       e.target.value = getState().slots[i] || ""; // the list shows the share / phone once it is connected
@@ -268,11 +268,16 @@ export function buildPanel(root, api) {
     found.textContent = s.permError ? `${t("error", L)}: ${s.permError}` : hasNames ? t("found", L, { n: s.devices.length }) : t("need_permission", L);
 
     const shareIds = Object.keys(s.extras);
-    const key = L + "|" + s.devices.map((d) => d.id + ":" + d.label).join("|") + "|" + shareIds.join("|");
+    // A camera chosen for a view but not plugged in has its own entry, shown as chosen: the list must not say "(not used)"
+    // while the view still holds it, or choosing "(not used)" changes nothing (9/12/2026: «again, sao 1 camera mà vẫn 2 ô?»).
+    const goneIds = [...new Set(s.slots.filter((id) => id && !present(s, id)))];
+    const goneName = (id) => (seenNow(s, id) ? t("opt_gone", L, { name: s.seen[id] || t("cam_word", L) }) : t("opt_remembered", L));
+    const key = L + "|" + s.devices.map((d) => d.id + ":" + d.label).join("|") + "|" + shareIds.join("|") + "|" + goneIds.map(goneName).join("|");
     if (key !== optionsKey) {
       optionsKey = key;
       views.forEach((v) => v.sel.replaceChildren(el("option", { value: "" }, t("none", L)),
         ...[...s.devices.map((d) => d.id), ...shareIds].map((id) => el("option", { value: id }, names[id])),
+        ...goneIds.map((id) => el("option", { value: id }, goneName(id))),
         el("option", { value: SHARE_PICK }, t("share_pick", L)), el("option", { value: PHONE_PICK }, t("phone_pick", L))));
     }
     if (s.pairing && pair.el.parentElement !== views[s.pairing.i].pairHolder) views[s.pairing.i].pairHolder.append(pair.el);
@@ -286,7 +291,7 @@ export function buildPanel(root, api) {
       v.st.className = "st " + cls;
       v.retry.hidden = !(plugged && s.status[id]?.state === "error");
       v.retry.textContent = t("retry", L);
-      if (v.sel.value !== (plugged ? id : "")) v.sel.value = plugged ? id : "";
+      if (v.sel.value !== (id || "")) v.sel.value = id || "";
       v.mir.checked = s.mirror[i];
       v.mirLabel.hidden = isShare(id) || !plugged;
       v.mirNote.hidden = !isShare(id);
