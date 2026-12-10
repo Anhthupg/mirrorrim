@@ -11,9 +11,19 @@ export const LAYOUTS = [
 
 export const RESOLUTIONS = ["640x480", "1280x720", "1920x1080"];
 
-// Slots (0..3) that have a camera chosen, in slot order.
+// Is this source here now: a camera plugged in, or a phone / shared screen connected (store.js extras)?
+export const present = (state, id) => !!id && (state.devices.some((d) => d.id === id) || !!state.extras?.[id]);
+
+// Was this camera plugged in at some moment since the page opened (store.js seen)?
+export const seenNow = (state, id) => !!id && state.seen?.[id] !== undefined;
+
+// Slots (0..3) shown on the stage, in slot order: the chosen source is here now, OR it is a camera that was plugged in
+// at some moment since the page opened. Unplugged DURING the session, a view keeps its place (black, with a message on
+// it) and the other views do not move; plugged in again, its picture comes back. A camera only remembered from an
+// earlier visit and not plugged in takes NO room (9/12/2026: «sao 1 camera mà vẫn 2 ô?» — a webcam remembered from
+// last time left a black, unexplained second view); it stays chosen in its view's menu and appears when plugged in.
 export function activeSlots(state) {
-  return state.slots.map((id, i) => (id ? i : -1)).filter((i) => i >= 0);
+  return state.slots.map((id, i) => (present(state, id) || seenNow(state, id) ? i : -1)).filter((i) => i >= 0);
 }
 
 // The slot shown large: the chosen focus if it has a camera, else the first active slot.

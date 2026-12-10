@@ -97,6 +97,13 @@ check("dòng \"Lúc này\": mỗi góc nói chưa thấy người, kèm độ s�
 await ev(`document.querySelector(".memtoggle").click()`);
 await sleep(500);
 check("tắt nhớ: không còn giữ gì", /Đang tắt|Off/.test(await text(".memlive")), await text(".memlive"));
+const gOn = () => ev(`document.querySelector(".gest + button").classList.contains("on")`);
+check("tắt nhớ thì cử chỉ tắt theo (không còn gì để lưu)", !(await gOn()));
+await ev(`document.querySelector(".gest + button").click()`, { gesture: true });
+await sleep(1500);
+check("bật cử chỉ khi nhớ đang tắt: nhớ bật theo", (await gOn()) && /Đang nhớ|Remembering/.test(await text(".memlive")), await text(".memlive"));
+await ev(`document.querySelector(".memtoggle").click()`);
+await sleep(500);
 
 // ---- the files ----
 const names = await files(OUT);

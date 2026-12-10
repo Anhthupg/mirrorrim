@@ -4,7 +4,7 @@
 // the stage changes size (menu hidden, window, full screen) and when a picture changes shape.
 // scene() describes what is on screen right now, for the whole-screen snapshot and recording (composite.js).
 import { t } from "./strings.js";
-import { MAX_VIEWS, activeSlots, effectiveFocus, arrange } from "./layouts.js";
+import { MAX_VIEWS, activeSlots, effectiveFocus, arrange, present } from "./layouts.js";
 import { allNames, shownMirrored } from "./names.js";
 import { el } from "./dom.js";
 import * as overlay from "./overlay.js";
@@ -39,10 +39,11 @@ export function buildStage(root, { dispatch, getState, getStream, onShape = () =
     const canvas = el("canvas", { class: "pose" });
     const capName = el("span");
     const cap = el("div", { class: "cap" }, el("b", { class: "num" }, String(i + 1)), capName);
-    const tile = el("div", { class: "tile", onclick: () => dispatch({ type: "pick", i }) }, v, canvas, cap);
+    const miss = el("p", { class: "miss" }); // its camera was unplugged during the session (layouts.js activeSlots)
+    const tile = el("div", { class: "tile", onclick: () => dispatch({ type: "pick", i }) }, v, canvas, cap, miss);
     v.addEventListener("resize", () => update(getState())); // the picture arrived or changed shape (phone turned)
     stage.append(tile);
-    return { tile, v, canvas, cap, capName };
+    return { tile, v, canvas, cap, capName, miss };
   });
   const black = el("div", { class: "black" });
   // A large message across the stage when the last 90 seconds are being saved or were saved (memory.js): the player may
@@ -83,7 +84,10 @@ export function buildStage(root, { dispatch, getState, getStream, onShape = () =
       T.canvas.classList.toggle("mirror", shownMirrored(s, i));
       T.tile.classList.toggle("focus", s.layout === "focus" && i === f && act.length > 1);
       T.cap.hidden = !s.slots[i];
-      T.capName.textContent = s.slots[i] ? names[s.slots[i]] || "" : "";
+      const gone = !!s.slots[i] && !present(s, s.slots[i]);
+      T.capName.textContent = s.slots[i] ? names[s.slots[i]] || s.seen[s.slots[i]] || "" : "";
+      T.miss.hidden = !gone;
+      if (gone) T.miss.textContent = t("tile_missing", s.lang, { n: i + 1, name: s.seen[s.slots[i]] || t("cam_word", s.lang) });
     });
     black.hidden = s.screenOn;
     empty.hidden = act.length > 0;

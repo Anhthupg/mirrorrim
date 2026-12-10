@@ -6,7 +6,7 @@
 // an ⓘ button and open in place (all of the text stays reachable, none is cut); layouts are pictures (minis.js);
 // photos and video are one table with pictures (capture-box.js).
 import { t, SHARE_GUIDE } from "./strings.js";
-import { MAX_VIEWS, LAYOUTS, RESOLUTIONS, activeSlots, effectiveFocus } from "./layouts.js";
+import { MAX_VIEWS, LAYOUTS, RESOLUTIONS, activeSlots, effectiveFocus, present, seenNow } from "./layouts.js";
 import { VIEW_FILTERS, CAM_CONTROLS, defaultAdjust } from "./controls.js";
 import { allNames, micNames, isShare } from "./names.js";
 import { el, slider, clock } from "./dom.js";
@@ -29,7 +29,7 @@ const PHONE_PICK = "pick:phone"; // list entry that starts connecting a phone to
 // What the small status line of a view says (pure).
 function statusText(s, id, L) {
   if (!id) return ["", ""];
-  if (!s.devices.some((d) => d.id === id) && !s.extras[id]) return [t("missing", L), "error"];
+  if (!present(s, id)) return [t(seenNow(s, id) ? "missing" : "missing_hidden", L), "error"];
   const st = s.status[id];
   if (!st) return ["", ""];
   if (st.state === "live" && st.still) return [t("st_phone_still", L), "error"]; // a phone sending no picture
@@ -222,7 +222,7 @@ export function buildPanel(root, api) {
   // ---- photos and video (capture-box.js), the folder, the log ----
   const capture = buildCaptureBox({ dispatch, getState, onSnapViews: api.onSnapViews, onSnapScreen: api.onSnapScreen, onRecord: api.onRecord,
     stageAspect: api.stageAspect, viewAspects: api.viewAspects, canRecord: api.canRecord, canSave: api.canSave, recWhat, clock });
-  const memBox = buildMemoryBox({ dispatch, getState, onMemory: api.onMemory, onMemSave: api.onMemSave, memInfo: api.memInfo,
+  const memBox = buildMemoryBox({ dispatch, getState, onMemory: api.onMemory, onGesture: api.onGesture, onMemSave: api.onMemSave, memInfo: api.memInfo,
     gestureNow: api.gestureNow, label });
   const folderInfo = el("p", { class: "muted small" });
   const logBtn = el("button", { onclick: api.onExportLog });
@@ -280,7 +280,7 @@ export function buildPanel(root, api) {
     views.forEach((v, i) => {
       const id = s.slots[i];
       const [text, cls] = statusText(s, id, L);
-      const plugged = !!id && (s.devices.some((d) => d.id === id) || !!s.extras[id]);
+      const plugged = present(s, id);
       v.name.textContent = `${t("slot", L)} ${i + 1}`;
       v.st.textContent = text;
       v.st.className = "st " + cls;

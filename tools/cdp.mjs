@@ -21,7 +21,7 @@ export function checker() {
   return { check, results, failed: () => results.filter((x) => !x).length };
 }
 
-// → {ev, send, logs, done, files}. cameras = number of fake cameras; folder = the fake folder's name.
+// → {ev, send, logs, done, files, prof}. cameras = number of fake cameras; folder = the fake folder's name.
 export async function launch({ port, cameras = 2, folder = "smoke", size = "1600,1000" }) {
   try { await fetch(`http://127.0.0.1:${port}/json/version`); console.error(`Cổng ${port} đang bận: còn một Chrome test cũ, tắt nó trước.`); process.exit(1); } catch { /* free */ }
   const prof = mkdtempSync(join(tmpdir(), "mirrorrim-chrome-"));
@@ -79,5 +79,5 @@ export async function launch({ port, cameras = 2, folder = "smoke", size = "1600
     }
     return names;
   }
-  return { ev, send, logs, done, files };
+  return { ev, send, logs, done, files, prof }; // prof: the test Chrome's profile folder (its processes carry it)
 }

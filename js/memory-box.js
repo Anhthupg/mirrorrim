@@ -43,7 +43,7 @@ function whyLine(x, s, L) {
   return bits.join(" · ");
 }
 
-export function buildMemoryBox({ dispatch, getState, onMemory, onMemSave, memInfo, gestureNow, label }) {
+export function buildMemoryBox({ dispatch, getState, onMemory, onGesture, onMemSave, memInfo, gestureNow, label }) {
   const toggle = el("button", { class: "big memtoggle", onclick: onMemory });
   const live = el("p", { class: "muted small memlive" });
   const save = el("button", { class: "memsave", onclick: onMemSave });
@@ -51,7 +51,7 @@ export function buildMemoryBox({ dispatch, getState, onMemory, onMemSave, memInf
   const learn = el("button", { class: "mini", onclick: () => dispatch({ type: "memLearn", on: !getState().memLearn }) });
   const learning = el("p", { class: "small memlearning" });
   const gName = el("span", { class: "small" });
-  const gBtn = el("button", { onclick: () => dispatch({ type: "gesture", on: !getState().gestureOn }) });
+  const gBtn = el("button", { onclick: onGesture }); // on: the memory on too (main.js)
   const gWarn = el("p", { class: "small warn" });
   const gNow = el("div", { class: "gnow small" });
   const last = el("p", { class: "muted small memlast" });

@@ -47,7 +47,13 @@ export const STRINGS = {
   err_OverconstrainedError: { en: "the camera cannot do this resolution", vi: "camera không chạy được độ phân giải này" },
   err_NotAllowedError: { en: "Chrome is not allowed to use the camera", vi: "Chrome chưa được phép dùng camera" },
   err_NotFoundError: { en: "camera not found", vi: "không tìm thấy camera" },
-  missing: { en: "not plugged in", vi: "không thấy (đã rút?)" },
+  missing: { en: "not plugged in (unplugged?) · its view keeps its place; plug it in again and the picture comes back", vi: "không thấy (đã rút?) · ô vẫn giữ chỗ; cắm lại là hình tự về" },
+  missing_hidden: { en: "not plugged in · not shown until it is plugged in", vi: "không thấy (chưa cắm?) · không hiện cho tới khi cắm vào" },
+  cam_word: { en: "the camera", vi: "camera" },
+  tile_missing: {
+    en: "View {n}: {name} is not seen (unplugged?). Plug it in again and the picture comes back; not using it: choose “(not used)” for view {n} in the menu.",
+    vi: "Góc {n}: không thấy {name} (đã rút?). Cắm lại là hình tự về; không dùng nữa thì chọn “(không dùng)” ở góc {n} trong menu.",
+  },
   err_FolderGone: {
     en: "the chosen folder was deleted or moved: press again to choose a folder",
     vi: "thư mục đã chọn bị xoá hoặc dời đi: bấm lại để chọn thư mục",
@@ -322,10 +328,10 @@ export const STRINGS = {
   mem_gesture_head: { en: "Countdown gesture", vi: "Cử chỉ đếm ngược" },
   g_x_over_head: { en: "Forearms crossed in an X above the head, held 3 seconds", vi: "Hai cẳng tay bắt chéo chữ X trên đầu, giữ 3 giây" },
   gesture_note: {
-    en: "A ring counts down where the forearms cross (3, 2, 1); let go before it ends and nothing is saved. After a save, let go for 1 second before it can save again. Why an X: arms held up above the head happen in dance (ballet’s fifth position en haut), so they could save by mistake; arms folded on the chest or crossed in front of the face do not count. Tested on drawn poses only: how surely the models see crossed forearms on real people is not measured yet. It needs the skeleton detection (turned on with it).",
-    vi: "Một vòng đếm ngược hiện ở chỗ hai cẳng tay bắt chéo (3, 2, 1); bỏ tay ra trước khi hết là không lưu. Lưu xong, bỏ tay ra 1 giây mới lưu lại được. Vì sao chữ X: giơ hai tay giữ trên đầu có trong múa (ballet: tay thế 5 en haut), dễ lưu nhầm; khoanh tay trước ngực hay bắt chéo trước mặt thì không tính. Mới thử trên tư thế vẽ sẵn: model thấy cẳng tay bắt chéo ở người thật chắc tới đâu thì chưa đo. Cần nhận diện khung xương (bật cùng lúc).",
+    en: "A ring counts down where the forearms cross (3, 2, 1); let go before it ends and nothing is saved. After a save, let go for 1 second before it can save again. Why an X: arms held up above the head happen in dance (ballet’s fifth position en haut), so they could save by mistake; arms folded on the chest or crossed in front of the face do not count. First real try (9/12/2026, one person, one laptop camera): NEITHER model saw the X. YOLO put both wrists on the same hand; MediaPipe Holistic did not find the person. Forearms lying over each other are a weak spot of these models, whatever the light. It needs the skeleton detection, and the memory (both turned on with it).",
+    vi: "Một vòng đếm ngược hiện ở chỗ hai cẳng tay bắt chéo (3, 2, 1); bỏ tay ra trước khi hết là không lưu. Lưu xong, bỏ tay ra 1 giây mới lưu lại được. Vì sao chữ X: giơ hai tay giữ trên đầu có trong múa (ballet: tay thế 5 en haut), dễ lưu nhầm; khoanh tay trước ngực hay bắt chéo trước mặt thì không tính. Lần thử thật đầu tiên (9/12/2026, một người, camera laptop): CẢ HAI model đều không thấy chữ X. YOLO đặt hai cổ tay vào cùng một bàn tay; MediaPipe Holistic không thấy người. Hai cẳng tay chồng lên nhau là chỗ yếu của các model này, sáng hay tối cũng vậy. Cần nhận diện khung xương và bộ nhớ (bật cùng lúc).",
   },
-  gesture_on: { en: "Use the gesture", vi: "Bật cử chỉ" },
+  gesture_on: { en: "Use the gesture (remembering turns on too)", vi: "Bật cử chỉ (bật cả nhớ 90 giây)" },
   gesture_off: { en: "Gesture on · turn off", vi: "Đang bật cử chỉ · tắt" },
   g_now_head: { en: "Right now (why the X is or is not seen):", vi: "Lúc này (vì sao thấy / chưa thấy chữ X):" },
   g_now_none: { en: "no detection result yet", vi: "chưa có kết quả nhận diện" },
@@ -336,7 +342,10 @@ export const STRINGS = {
     en: "View {n}: not sure of {parts} (outside the picture, hidden, or too dark; needs at least {min})",
     vi: "Góc {n}: chưa chắc {parts} (ngoài khung, bị che, hay tối quá; cần ít nhất {min})",
   },
-  g_not_crossed: { en: "View {n}: both arms seen, the forearms are not crossed", vi: "Góc {n}: thấy đủ hai tay, cẳng tay chưa bắt chéo" },
+  g_not_crossed: {
+    en: "View {n}: the model sees both arms, but the points it places do not cross (look at the skeleton: is each wrist on its own hand?)",
+    vi: "Góc {n}: model thấy đủ hai tay, nhưng các điểm nó đặt không bắt chéo (nhìn khung xương: mỗi cổ tay có nằm đúng bàn tay của nó không?)",
+  },
   g_below_head: { en: "View {n}: crossed, but lower than the top of the head", vi: "Góc {n}: đã bắt chéo nhưng thấp hơn đỉnh đầu" },
   g_ok: { en: "View {n}: X seen, hold still", vi: "Góc {n}: thấy chữ X, giữ yên" },
   g_room: {

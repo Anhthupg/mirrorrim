@@ -8,8 +8,12 @@
 // playing an instrument. Arms folded on the chest, or crossed in front of the face, cross too, but below the top of the
 // head: not counted. It needs the elbows, wrists, both shoulders and a point of the head, surely seen (the confidence
 // threshold of the menu).
-// Measured on drawn test poses only (tools/gesture_check.mjs); how sure the models are about crossed forearms on real
-// people is not measured yet.
+// Measured on drawn test poses (tools/gesture_check.mjs), and on ONE real try (9/12/2026, a laptop camera, a frame of
+// the person's own screenshot run through tools/pose_still.mjs): NEITHER model saw the X. YOLO11n-pose put both wrists
+// on the SAME hand (the other forearm's wrist was not found) and its elbow on the face; MediaPipe Holistic found no
+// person at that distance and garbage at a smaller scale. Brightness was 46%: not the light. Crossed, overlapping
+// forearms are a weak spot of these keypoint models: a gesture whose limbs do not overlap is likely to be seen far
+// better. Before choosing a new gesture, run tools/pose_still.mjs on a real photo of it.
 // WHY it is not seen (9/12/2026, first real try: «dấu chữ x chắc đang tối quá không nhận?», the picture ended at the
 // shoulders): explain() says how far a person got (STEPS) and what is missing, with the model's own confidences and
 // the room left above the head, so the app SAYS why instead of anyone guessing (the menu's "Now" line;

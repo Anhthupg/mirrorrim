@@ -13,7 +13,7 @@ import { ANGLE_IDS, DEFAULT_ANGLES, needsHands } from "./angles.js";
 
 const SAVE_KEY = `${APP.slug}.v1`;
 const KEEP = ["lang", "slots", "layout", "focus", "mirror", "res", "sideOpen", "adjust", "camSettings", "poseMinConf", "detector",
-  "mic", "recViews", "recScreen", "palette", "anglesOn", "angleSel", "angleViews", "secClosed", "memKey", "gestureOn"]; // remembered
+  "mic", "recViews", "recScreen", "palette", "anglesOn", "angleSel", "angleViews", "secClosed", "memKey"]; // remembered
 const LOGGED = new Set(["slot", "pick", "layout", "mirror", "screen", "res", "present", "rec", "adjust", "camSet", "camReset", "pose",
   "addSource", "dropSource", "sourceInfo", "hands", "poseConf", "detector", "mic", "palette", "snap", "angles", "angleSel", "angleView",
   "mem", "memSave", "memSaved", "memKey", "gesture"]);
@@ -21,6 +21,7 @@ const LOGGED = new Set(["slot", "pick", "layout", "mirror", "screen", "res", "pr
 const initial = {
   lang: "vi",
   devices: [], // cameras [{id, label}]
+  seen: {}, // cameras plugged in at some moment since the page opened: id → label (not saved; layouts.js activeSlots)
   mics: [], // microphones [{id, label}]
   mic: null, // chosen microphone's deviceId (null = no sound recorded)
   micStatus: { state: "off" }, // {state: "off"|"opening"|"live"|"error", rate, ch, on: [processing Chrome left on], name}
@@ -60,7 +61,9 @@ const initial = {
   memLast: null, // the last signal: {ms, via, off} (memory was off) or {ms, via, seconds, files, error}
   memKey: "l", // the save key (a pedal is a keyboard: "Use a pedal…" learns the key it sends)
   memLearn: null, // while learning the key: {taken: null | key already used by the app}
-  gestureOn: false, // the countdown gesture (gesture.js) saves too; it needs the skeleton detection
+  gestureOn: false, // the countdown gesture (gesture.js) saves the memory, so it is on only while memOn is (main.js
+  // onGesture turns the memory on with it; "mem" off turns it off); needs the skeleton detection. Not remembered: the
+  // memory starts off on every page load (it needs a click for the folder)
   notice: "",
   log: [],
 };
@@ -96,7 +99,6 @@ function load() {
     if (Array.isArray(saved.angleViews) && saved.angleViews.length === MAX_VIEWS) s.angleViews = saved.angleViews.map(Boolean);
     if (Array.isArray(saved.secClosed)) s.secClosed = saved.secClosed.filter((x) => typeof x === "string");
     if (typeof saved.memKey === "string" && saved.memKey.length >= 1 && saved.memKey.length <= 20) s.memKey = saved.memKey;
-    if (typeof saved.gestureOn === "boolean") s.gestureOn = saved.gestureOn;
   } catch { /* nothing saved yet */ }
   return s;
 }
@@ -116,7 +118,8 @@ const withPose = (s, hands) => ({ ...s, poseOn: true, handsOn: s.handsOn || hand
 function reduce(s, a) {
   switch (a.type) {
     case "devices":
-      return { ...s, devices: a.devices, mics: a.mics ?? s.mics, permError: null };
+      return { ...s, devices: a.devices, mics: a.mics ?? s.mics, permError: null,
+        seen: { ...s.seen, ...Object.fromEntries(a.devices.filter((d) => d.id).map((d) => [d.id, d.label])) } };
     case "mic":
       return s.mic === (a.id || null) ? s : { ...s, mic: a.id || null };
     case "micStatus":
@@ -241,8 +244,8 @@ function reduce(s, a) {
       return { ...s, rec: a.rec, notice: a.notice ?? s.notice };
     case "notice":
       return { ...s, notice: a.text };
-    case "mem":
-      return s.memOn === a.on ? s : { ...s, memOn: a.on, memSaving: a.on && s.memSaving };
+    case "mem": // off: the gesture too (it has nothing left to save; 9/12/2026)
+      return s.memOn === a.on ? s : { ...s, memOn: a.on, memSaving: a.on && s.memSaving, gestureOn: a.on && s.gestureOn };
     case "memSave": // a signal (key, pedal, button, gesture): saved if memory is on; while a save runs, one more is ignored
       if (!s.memOn) return { ...s, memLast: { ms: a.at, via: a.via, off: true } };
       return s.memSaving ? s : { ...s, memSaving: true };

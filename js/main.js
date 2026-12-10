@@ -172,6 +172,13 @@ async function onMemory() {
   memory.start();
   dispatch({ type: "mem", on: true });
 }
+// The countdown gesture only saves the memory, so turning it on turns the memory on first (folder asked the first time);
+// if that is cancelled the gesture stays off. 9/12/2026: «bật cử chỉ thì có mặc định thâu 90s không?»
+async function onGesture() {
+  if (getState().gestureOn) return dispatch({ type: "gesture", on: false });
+  if (!getState().memOn) await onMemory();
+  if (getState().memOn) dispatch({ type: "gesture", on: true });
+}
 // The parts to remember, from the same choice as a recording (kept as long as their source is the same).
 function memParts(s) {
   const { views, audio, micStream } = chosen(s);
@@ -249,7 +256,7 @@ const root = document.getElementById("app");
 let stageRef = null;
 const panel = buildPanel(root, {
   dispatch, getState, onAllow, onAllowMic, onShare, onRecord, onExportLog, onSnapViews, onSnapScreen,
-  onMemory, memInfo: memory.info, onMemSave: () => dispatch({ type: "memSave", via: "button", at: ms() }),
+  onMemory, onGesture, memInfo: memory.info, onMemSave: () => dispatch({ type: "memSave", via: "button", at: ms() }),
   // the countdown gesture, per view: why it is not seen yet (gesture.js explain) and how bright the picture is
   gestureNow: () => (getState().gestureOn && stageRef ? gesture.now(ms()).map((x) => ({ ...x, light: stageRef.brightness(x.i) })) : []),
   stageAspect: () => (stageRef ? stageRef.aspect() : 16 / 10), // the stage is built just below
