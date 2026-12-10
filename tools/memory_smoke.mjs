@@ -171,8 +171,10 @@ check("khung xương: header + dòng của 2 góc, đều nằm trong đoạn đ
 // the clip's log is written during the save: it has what came before (mem, memKey, both memSave); "memSaved" comes
 // after it, so it is in the next log (the normal recording made after the save)
 const recLog = names.filter((n) => !n.includes(W) && /_log\.json$/.test(n)).map((n) => JSON.parse(readFileSync(join(OUT, n), "utf8")))[0];
-check("nhật ký: đoạn lưu có mem / memKey / 2 lần memSave (tắt, phím); nhật ký ghi thường sau đó có memSaved",
-  ["mem", "memKey"].every((t) => L.entries.some((e) => e.type === t)) && L.entries.filter((e) => e.type === "memSave").length === 2
+// memSave: 3 while off (the key, then the key with a list and a slider focused: step 1b), then the save with →
+check("nhật ký: đoạn lưu có mem / memKey / 4 lần memSave (3 lúc nhớ tắt, 1 lần lưu bằng →); nhật ký ghi thường sau đó có memSaved",
+  ["mem", "memKey"].every((t) => L.entries.some((e) => e.type === t)) && L.entries.filter((e) => e.type === "memSave").length === 4
+  && L.entries.filter((e) => e.type === "memSave").at(-1).key === "→"
   && !!recLog?.entries.some((e) => e.type === "memSaved" && e.via === "key" && e.files?.length === 6));
 
 // a saved view plays in Chrome (decoded by the browser itself, to its end)
